@@ -34,6 +34,51 @@ RSpec.describe "Cucumber 12 real CLI wire acceptance" do
     result.fetch("wire").fetch("launches").values.fetch(0)
   end
 
+  it "preserves multiline AppLog messages with JSON, file attachments, and both together" do
+    result = Cucumber12QA.run(@server, fixture: "applog.feature")
+    expect_clean_wire(result, exit_code: 0)
+    expect_finish(launch(result), "PASSED")
+    payload = { "source" => "QA_JSON_CONTENT", "checks" => { "rows" => [1, 2], "passed" => true } }
+    json_block = "\n\n```json\n#{JSON.pretty_generate(payload)}\n```"
+    file_bytes = "QA_FILE_CONTENT\r\nsecond line\n\n".b
+    logs_by_item = result.fetch("wire").fetch("logs").group_by { |entry| entry["itemUuid"] }
+    terminal = result.fetch("stdout")
+    events = result.fetch("events")
+
+    {
+      "json" => ["info", json_block, nil],
+      "file" => ["info", "", "applog-file.txt"],
+      "combined" => ["error", json_block, "applog-combined.txt"]
+    }.each do |kind, (level, json, filename)|
+      message = "  QA_APPLOG_#{kind}\n  section: first\n\n\tvalue:   second"
+      suffix = ["(Attached to Report)"]
+      suffix << "(file: #{filename})" if filename
+      suffix << "(json payload)" unless json.empty?
+      terminal_log = terminal[/QA_APPLOG_TERMINAL_BEGIN #{kind}\n(.*?)QA_APPLOG_TERMINAL_END #{kind}\n/m, 1]
+      prefix = /\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}  #{level.upcase.ljust(5)}  /
+      expect(terminal_log).to match(prefix)
+      expect(terminal_log.sub(prefix, "")).to eq("#{message} #{suffix.join(' ')}\n")
+
+      owner = items(result).find { |item| item.fetch("name").end_with?("QA AppLog reports multiline #{kind} evidence") }
+      logs = logs_by_item.fetch(owner.fetch("uuid"))
+      attachments, text_logs = logs.partition { |entry| entry.key?("file") }
+      expect(text_logs.map { |entry| entry.values_at("level", "message") }).to eq([[level, message + json]])
+      native_logs = events.select { |event| event["mime"] == "text/x.cucumber.log+plain" }
+                          .map { |event| Base64.strict_decode64(event.fetch("base64")) }
+                          .select { |body| body.start_with?("  QA_APPLOG_#{kind}\n") }
+      expect(native_logs).to eq([message + json])
+      expect(attachments.map { |entry| entry.dig("file", "name") }).to eq(Array(filename))
+      next unless filename
+
+      expect(attachments.first.fetch("level")).to eq(level)
+      wire_file = attachments.first.fetch("wireFile")
+      expect(wire_file.fetch("mime")).to eq("text/plain")
+      expect(Base64.strict_decode64(wire_file.fetch("base64"))).to eq(file_bytes)
+      native_files = events.select { |event| event["filename"] == filename }
+      expect(native_files).to match([a_hash_including("mime" => "text/plain", "base64" => Base64.strict_encode64(file_bytes))])
+    end
+  end
+
   it "finishes each filtered feature after its final attempt, before the next feature or global teardown" do
     result = Cucumber12QA.run(@server, fixture: ".", tags: "@qa_pass or @qa_flaky_alpha or @qa_flaky_beta",
                               options: ["--retry", "1"], after_all_failure: true)

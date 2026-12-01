@@ -2,6 +2,7 @@
 
 require "base64"
 require "json"
+require "stringio"
 
 module Cucumber12Fixture
   PNG = Base64.strict_decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nXxkAAAAASUVORK5CYII=").b.freeze
@@ -77,6 +78,24 @@ Given("QA native media") do
   log("QA_NATIVE_LOG exact message")
   attach(Cucumber12Fixture::PNG, "image/png", "native.png")
   attach(Cucumber12Fixture::TEXT, "text/plain", "native.txt")
+end
+
+Given("QA AppLog reports multiline {word} evidence") do |kind|
+  payload = { "source" => "QA_JSON_CONTENT", "checks" => { "rows" => [1, 2], "passed" => true } }
+  options = {}
+  options[:json] = payload if %w[json combined].include?(kind)
+  if %w[file combined].include?(kind)
+    options[:file] = "applog-#{kind}.txt"
+    File.binwrite(options.fetch(:file), "QA_FILE_CONTENT\r\nsecond line\n\n")
+  end
+  level = kind == "combined" ? :error : :info
+  message = "  QA_APPLOG_#{kind}\r\n  section: first\r\r\n\tvalue:   second  \r\n"
+
+  terminal = StringIO.new
+  AppLog.with_logger(Automation::CucumberLogger.new(world: self, output: terminal, color: false)) do
+    AppLog.public_send(level, message, report: true, **options)
+  end
+  puts "QA_APPLOG_TERMINAL_BEGIN #{kind}", terminal.string, "QA_APPLOG_TERMINAL_END #{kind}"
 end
 
 Given("QA document for {string}:") do |name, document|
