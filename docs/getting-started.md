@@ -1,7 +1,7 @@
 # Getting started
 
-**Version scope:** this guide installs SDK **2.0.3** from the
-[GitHub release archive](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.3)
+**Version scope:** this guide installs SDK **2.0.4** from the
+[GitHub release archive](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.4)
 or a matching locally built archive. Use Ruby `>=3.3` and Cucumber `>=12.0.1, ~>12.0`; see the
 [migration guide](migrating-to-2.0.md) when moving from 1.x.
 
@@ -18,15 +18,15 @@ provenance before installation. This release does not publish to RubyGems.org;
 install the local archive rather than assuming a registry download is available.
 
 ```sh
-export SDK_GEM_ARCHIVE=/absolute/path/to/reportportal-cucumber-ruby-2.0.3.gem
+export SDK_GEM_ARCHIVE=/absolute/path/to/reportportal-cucumber-ruby-2.0.4.gem
 mkdir -p rp-smoke/vendor/cache rp-smoke/features/support rp-smoke/features/step_definitions
 cd rp-smoke
-cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.3.gem
-gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.3.gem --no-document
+cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.4.gem
+gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.4.gem --no-document
 ```
 
 Expected: the verified archive is in `rp-smoke/vendor/cache`, and RubyGems
-installs `reportportal-cucumber-ruby-2.0.3` plus missing dependencies.
+installs `reportportal-cucumber-ruby-2.0.4` plus missing dependencies.
 
 Create **`rp-smoke/Gemfile`**:
 
@@ -34,7 +34,7 @@ Create **`rp-smoke/Gemfile`**:
 source "https://rubygems.org"
 
 gem "cucumber", "~> 12.0", ">= 12.0.1"
-gem "reportportal-cucumber-ruby", "= 2.0.3"
+gem "reportportal-cucumber-ruby", "= 2.0.4"
 ```
 
 From **`rp-smoke/`**:
@@ -45,7 +45,7 @@ bundle exec ruby -e 'require "reportportal_cucumber"; puts ReportportalCucumber:
 ```
 
 Expected: Bundler resolves supported Cucumber 12 and the installed or cached
-archive; the version check prints `2.0.3`. Commit `Gemfile.lock` in your
+archive; the version check prints `2.0.4`. Commit `Gemfile.lock` in your
 real test project. Existing published archives remain unchanged.
 
 First-time installs need network access. `gem install --local` and
@@ -117,10 +117,9 @@ Each formatter after `progress` has its own `--out`, and its parent directory
 exists. The RP formatter does not write an output stream there, so
 `reportportal.out` may not exist. It is neither an RP log viewer nor a delivery
 receipt. Native `progress` can also echo the Markdown/JSON from `world.log` to
-STDOUT; AppLog's one-line summary does not suppress another formatter's output.
-`pretty` additionally shows Gherkin text. For a terminal containing only AppLog
-summaries, redirect native formatters to separate files as in the
-[current SDK runner](../examples/current_sdk/README.md#run-and-inspect).
+STDOUT alongside AppLog output. `pretty` additionally shows Gherkin text.
+To show only AppLog output in the terminal, redirect native formatters to
+separate files as in the [current SDK runner](../examples/current_sdk/README.md#run-and-inspect).
 
 ## 3. Connect ReportPortal and integrate an existing project
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.4 - 2026-12-01
+
+- Preserve indentation, tabs and internal blank lines in ordinary AppLog messages. Convert CRLF and CR to LF and trim trailing whitespace. Each terminal record has one timestamp and severity header.
+- Preserve first-line indentation in plain ReportPortal log entries. HTTP and assertion summaries stay compact.
+- Cover multiline messages with JSON, a file, and both together through the Cucumber CLI and a local HTTP receiver. Check log ownership, severity, record counts and exact attachment bytes.
+- SDK requirements remain Ruby >= 3.3 and Cucumber >= 12.0.1, < 13. The companion Helm Chart remains 1.3.1.
+
 ## 2.0.3 - 2026-11-26
 
 - Finish Feature and Rule suites after their last scheduled Scenario completes its final attempt, rather than at Launch teardown. Respect filtered plans, retries and interleaved Features; retain final cleanup for unfinished suites.

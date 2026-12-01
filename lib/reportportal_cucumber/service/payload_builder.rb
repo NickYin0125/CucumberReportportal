@@ -430,7 +430,8 @@ module ReportportalCucumber
       # @param attachment [Hash, nil]
       # @return [String]
       def baseline_log_message(message, attachment)
-        base = safe_log_text(message).strip
+        base = safe_log_text(message)
+        base = attachment ? base.strip : base.rstrip
         attachment = attachment.merge(name: attachment[:baseline_name]) if attachment && attachment[:baseline_name]
         preview = baseline_attachment_preview(attachment)
         parts = []

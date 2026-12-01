@@ -68,10 +68,10 @@ RSpec.describe "AppLog terminal presentation" do
     expect(output.string).to eq("2026-10-14 14:32:08.125  INFO   Redirected event\n")
   end
 
-  it "keeps messages on one line and JSON out of the terminal summary" do
-    logger.debug("Order\nresponse", json: { secret_payload: "not-for-terminal" }, file: "tmp/order.json")
+  it "keeps multiline message text and omits JSON data from terminal output" do
+    logger.debug("Order\n  response", json: { secret_payload: "not-for-terminal" }, file: "tmp/order.json")
 
-    expect(output.string).to eq("2026-10-14 14:32:08.125  DEBUG  Order response (file: order.json) (json payload)\n")
+    expect(output.string).to eq("2026-10-14 14:32:08.125  DEBUG  Order\n  response (file: order.json) (json payload)\n")
     expect(output.string).not_to include("secret_payload", "not-for-terminal")
   end
 

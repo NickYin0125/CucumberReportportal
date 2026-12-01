@@ -50,9 +50,9 @@ target cannot reopen a completed Step.
 
 | Call | Terminal | Native HTML/messages | RP |
 | --- | --- | --- | --- |
-| `AppLog.info("message")` (also trace/debug/warn/error/fatal) | One-line summary | No | No |
-| `AppLog.info("message", report: true, json: payload)` | Summary; full JSON is omitted | Markdown JSON | Same native evidence at the active action |
-| `AppLog.error("failure", report: true, file: path)` | Summary and filename | Log and attachment | Same native evidence at the active action |
+| `AppLog.info("message")` (also trace/debug/warn/error/fatal) | Message text | No | No |
+| `AppLog.info("message", report: true, json: payload)` | Message text and JSON marker | Markdown JSON | Same native evidence at the active action |
+| `AppLog.error("failure", report: true, file: path)` | Message text and filename | Log and attachment | Same native evidence at the active action |
 | `AppLog.http(...)` | Compact exchange summary | Request/response Markdown by default | Same native evidence |
 | `AppLog.assertion(...)` | Compact comparison summary | Expected/actual Markdown by default | Same native evidence |
 | Native `log(...)` / `attach(...)` | Depends on formatter | Yes | Forwarded when the RP formatter is active |
@@ -83,7 +83,9 @@ AppLog.warn("Retry used for a transient failure", report: true)
 | WARN | Recoverable or unexpected conditions that deserve attention |
 | ERROR / FATAL | Failure diagnostics; actual test failure still needs an assertion/exception |
 
-The compact guarantee applies to **AppLog's own output**. Native formatters,
+Ordinary messages preserve internal blank lines and indentation. AppLog
+normalizes CRLF and CR to LF and trims trailing whitespace in the terminal and
+in report messages. HTTP and assertion summaries remain compact. Native formatters,
 including `progress` and `pretty`, can separately echo `world.log` Markdown/JSON
 when they own STDOUT. To keep the terminal to AppLog summaries, give native
 formatters their own output files, as in the current SDK runner; changing the
