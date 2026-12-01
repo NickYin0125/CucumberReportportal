@@ -120,6 +120,28 @@ RSpec.describe "AppLog ReportPortal routing" do
     expect(stored.find { |entry| entry["message"].include?("native world.log evidence") }).to include("level" => "info", "itemUuid" => step_uuid)
   end
 
+  %i[info error].each do |level|
+    it "preserves multiline #{level} text in the terminal and in one ReportPortal log entry" do
+      formatter = build_formatter
+      world = RoutingWorld.new(formatter)
+      output = StringIO.new
+      AppLog.bind(world, output: output, color: false)
+      message = "  Multiline check\r\n  account: sample\r\r\n\tposition:   12  \r\n"
+      expected = "  Multiline check\n  account: sample\n\n\tposition:   12"
+
+      AppLog.public_send(level, message, report: true)
+      formatter.instance_variable_get(:@log_buffer).flush(timeout: 2)
+
+      prefix = /\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}  #{level.to_s.upcase.ljust(5)}  /
+      expect(output.string.sub(prefix, "")).to eq("#{expected} (Attached to Report)\n")
+      expect(world.native_logs).to eq([expected])
+      step_uuid = formatter.runtime_context.current_item_uuid
+      logs = @mock_server.logs.select { |entry| entry["itemUuid"] == step_uuid }
+      expect(logs).to match([a_hash_including("message" => expected, "level" => level.to_s)])
+      expect(logs.first).not_to have_key("file")
+    end
+  end
+
   it "restores nested callback metadata after normal return and exceptions without leaking" do
     formatter = build_formatter
     entries = capture_report_logs(formatter)

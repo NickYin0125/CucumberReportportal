@@ -105,6 +105,7 @@ module Automation
     def log(level, message, attach: false, file: nil, json: nil, report: nil)
       normalized_level = normalize_level(level)
       report_enabled = report.nil? ? attach : report
+      message = message.to_s.gsub(/\r\n?/, "\n").rstrip
       write_terminal(terminal_line(message: message, attach: report_enabled, file: file, json: json),
                      normalized_level)
       return unless report_enabled
@@ -136,7 +137,7 @@ module Automation
         error: error
       )
       level = normalize_level(exchange.level)
-      summary = exchange.summary
+      summary = one_line(exchange.summary)
       write_terminal(terminal_line(message: summary, attach: report, file: nil, json: nil), level)
       return unless report
 
@@ -163,7 +164,7 @@ module Automation
         name: name, expected: expected, actual: actual, passed: passed, details: details, alternate: report
       )
       level = passed ? :info : :error
-      write_terminal(terminal_line(message: presentation.fetch(:summary), attach: report,
+      write_terminal(terminal_line(message: one_line(presentation.fetch(:summary)), attach: report,
                                   file: nil, json: nil), level)
       return unless report
 
@@ -196,7 +197,7 @@ module Automation
       suffixes << ATTACHED_MARKER if attach
       suffixes << "(file: #{File.basename(file.to_s)})" if file
       suffixes << "(json payload)" unless json.nil?
-      [one_line(message), *suffixes].join(" ")
+      [message, *suffixes].join(" ")
     end
 
     def one_line(message)

@@ -117,10 +117,9 @@ Each formatter after `progress` has its own `--out`, and its parent directory
 exists. The RP formatter does not write an output stream there, so
 `reportportal.out` may not exist. It is neither an RP log viewer nor a delivery
 receipt. Native `progress` can also echo the Markdown/JSON from `world.log` to
-STDOUT; AppLog's one-line summary does not suppress another formatter's output.
-`pretty` additionally shows Gherkin text. For a terminal containing only AppLog
-summaries, redirect native formatters to separate files as in the
-[current SDK runner](../examples/current_sdk/README.md#run-and-inspect).
+STDOUT alongside AppLog output. `pretty` additionally shows Gherkin text.
+To show only AppLog output in the terminal, redirect native formatters to
+separate files as in the [current SDK runner](../examples/current_sdk/README.md#run-and-inspect).
 
 ## 3. Connect ReportPortal and integrate an existing project
 
