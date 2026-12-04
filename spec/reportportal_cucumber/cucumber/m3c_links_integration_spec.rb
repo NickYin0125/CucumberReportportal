@@ -62,13 +62,15 @@ RSpec.describe "M3C scenario link integration" do
           expect(original).not_to include("Feature prose belongs to the Suite")
 
           expected_source = expected_source_url(item, feature_path)
-          expect(description).to include("[Source](<#{expected_source}>)")
+          row_link = item.fetch("name").include?("Link example")
+          label = row_link ? "line #{expected_source[/[?&]line=(\d+)/, 1]}" : "Source"
+          expect(description).to include("[#{label}](<#{expected_source}>)")
           expect(description).to include("[CI Run](<https://ci.example.test/jobs/42>)")
           expect(description).to include("[TMS](<#{expected_tms_url(item)}>)") if expected_tms_url(item)
-          expected_refs = ["[Source](<#{expected_source}>)", "[CI Run](<https://ci.example.test/jobs/42>)"]
+          expected_refs = ["[CI Run](<https://ci.example.test/jobs/42>)"]
           expected_refs << "[TMS](<#{expected_tms_url(item)}>)" if expected_tms_url(item)
           expect(description).to end_with("### References\n\n#{expected_refs.join(' | ')}")
-          expect(description.scan(/\[Source\]\(/).length).to eq(1)
+          expect(description.scan(expected_source).length).to eq(1)
           expect(description.scan(/\[CI Run\]\(/).length).to eq(1)
           expect(description.scan(/\[TMS\]\(/).length).to eq(expected_tms_url(item) ? 1 : 0)
         end
@@ -267,6 +269,8 @@ RSpec.describe "M3C scenario link integration" do
 
   def strip_references(description)
     description.sub(/\n\n### References\n\n.*\z/m, "")
+               .sub(/\n\n\[Source\]\(<[^>]+>\)\z/, "")
+               .sub(/\[(line \d+)\]\(<[^>]+>\)/, '\1')
   end
 
   def expected_source_url(item, feature_path, changed: false)

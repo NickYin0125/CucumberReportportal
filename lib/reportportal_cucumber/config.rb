@@ -61,6 +61,7 @@ module ReportportalCucumber
       scenario_attribute_keys: Service::ScenarioAttributes::DEFAULT_ALLOWED_KEYS,
       scenario_attributes: [],
       scenario_links_enabled: false,
+      scenario_rerun_command_enabled: false,
       source_url_template: nil,
       source_commit: nil,
       source_root: nil,
@@ -126,6 +127,7 @@ module ReportportalCucumber
       "RP_SCENARIO_ATTRIBUTE_KEYS" => :scenario_attribute_keys,
       "RP_SCENARIO_ATTRIBUTES" => :scenario_attributes,
       "RP_SCENARIO_LINKS_ENABLED" => :scenario_links_enabled,
+      "RP_SCENARIO_RERUN_COMMAND_ENABLED" => :scenario_rerun_command_enabled,
       "RP_SOURCE_URL_TEMPLATE" => :source_url_template,
       "RP_SOURCE_COMMIT" => :source_commit,
       "RP_SOURCE_ROOT" => :source_root,
@@ -300,22 +302,24 @@ module ReportportalCucumber
       @scenario_attribute_keys = Service::ScenarioAttributes.normalize_allowed_keys(raw_attribute_keys)
       @scenario_attributes = self.class.parse_scenario_attributes(config[:scenario_attributes])
       @scenario_links_enabled = truthy?(config[:scenario_links_enabled])
+      @scenario_rerun_command_enabled = truthy?(config[:scenario_rerun_command_enabled])
+      root = config[:source_root]
+      @source_root = if @scenario_links_enabled || @scenario_rerun_command_enabled
+                       self.class.expand_link_root(self.class.optional_link_string(root))
+                     elsif root.is_a?(String) && [Encoding::UTF_8, Encoding::US_ASCII].include?(root.encoding) &&
+                           root.valid_encoding? && !root.include?("\0")
+                       self.class.expand_link_root(root)
+                     else
+                       Dir.pwd
+                     end
       if @scenario_links_enabled
         @source_url_template = self.class.optional_link_string(config[:source_url_template])
         @source_commit = self.class.optional_link_string(config[:source_commit])
-        @source_root = self.class.expand_link_root(self.class.optional_link_string(config[:source_root]))
         @ci_run_url = self.class.optional_link_string(config[:ci_run_url])
         @tms_url_template = self.class.optional_link_string(config[:tms_url_template])
       else
         @source_url_template = config[:source_url_template]
         @source_commit = config[:source_commit]
-        root = config[:source_root]
-        @source_root = if root.is_a?(String) && [Encoding::UTF_8, Encoding::US_ASCII].include?(root.encoding) &&
-                         root.valid_encoding? && !root.include?("\0")
-                         self.class.expand_link_root(root)
-                       else
-                         Dir.pwd
-                       end
         @ci_run_url = config[:ci_run_url]
         @tms_url_template = config[:tms_url_template]
       end
@@ -400,6 +404,11 @@ module ReportportalCucumber
       @scenario_links_enabled
     end
 
+    # @return [Boolean] Whether to show an exact local Cucumber selector.
+    def scenario_rerun_command_enabled?
+      @scenario_rerun_command_enabled
+    end
+
     # @return [Boolean]
     def minio_markdown_video?
       @video_upload_mode.to_s.downcase == "minio_markdown"
@@ -434,7 +443,8 @@ module ReportportalCucumber
       def cast_value(config_key, raw)
         case config_key
         when :enabled, :rerun, :reporting_async, :fail_on_reporting_error, :join, :debug_curl_mode,
-             :console_mirror, :rule_suites, :scenario_attributes_enabled, :scenario_links_enabled
+             :console_mirror, :rule_suites, :scenario_attributes_enabled, :scenario_links_enabled,
+             :scenario_rerun_command_enabled
           !%w[0 false no off].include?(raw.to_s.strip.downcase)
         when :require_complete_reporting
           strict_boolean(raw, option: "RP_REQUIRE_COMPLETE_REPORTING")

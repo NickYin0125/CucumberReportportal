@@ -57,6 +57,7 @@ module ReportportalCucumber
           rule_line: read(read(entry[:rule], :location), :line),
           rule_keyword: read(entry[:rule], :keyword),
           rule_description: clean_description(read(entry[:rule], :description)),
+          outline: !Array(read(scenario_node, :examples)).empty?,
           examples_name: read(examples, :name),
           example_row_line: read(read(row, :location), :line),
           parameters: parameters,

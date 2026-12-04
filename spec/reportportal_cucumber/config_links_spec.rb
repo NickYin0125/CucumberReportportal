@@ -87,4 +87,26 @@ RSpec.describe ReportportalCucumber::Config do
     expect(described_class.load(env: { "RP_SCENARIO_LINKS_ENABLED" => "off" }))
       .not_to be_scenario_links_enabled
   end
+
+  it "loads the independent rerun switch from YAML and respects environment overrides" do
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "reportportal.yml")
+      File.write(path, "default:\n  scenario_rerun_command_enabled: true\n  source_root: #{directory}\n  source_commit: 123\n")
+      config = described_class.load(yaml_path: path, env: {})
+
+      expect(described_class.new).not_to be_scenario_rerun_command_enabled
+      expect(config).to be_scenario_rerun_command_enabled
+      expect(config).not_to be_scenario_links_enabled
+      expect(config.source_root).to eq(directory)
+      expect(described_class.load(yaml_path: path, env: { "RP_SCENARIO_RERUN_COMMAND_ENABLED" => "off" }))
+        .not_to be_scenario_rerun_command_enabled
+      expect(described_class.load(env: { "RP_SCENARIO_RERUN_COMMAND_ENABLED" => "true" }))
+        .to be_scenario_rerun_command_enabled
+    end
+  end
+
+  it "rejects an invalid source root only when either navigation feature needs it" do
+    expect { described_class.new(scenario_rerun_command_enabled: true, source_root: "/bad\0root") }
+      .to raise_error(ArgumentError, "Invalid scenario link configuration")
+  end
 end

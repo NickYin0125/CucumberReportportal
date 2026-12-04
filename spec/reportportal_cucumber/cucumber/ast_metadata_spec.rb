@@ -38,6 +38,7 @@ RSpec.describe ReportportalCucumber::Cucumber::AstMetadata do
       )
       expect(metadata.scenario(uri: uri, location_line: 9)).to include(
         scenario_line: 9,
+        outline: true,
         description: "Scenario details.",
         examples_name: nil,
         example_row_line: nil,
@@ -45,6 +46,7 @@ RSpec.describe ReportportalCucumber::Cucumber::AstMetadata do
       )
       expect(metadata.scenario(uri: uri, location_line: 14)).to include(
         scenario_line: 9,
+        outline: true,
         description: "Scenario details.",
         rule_name: "Card payments",
         rule_description: "Rule overview",

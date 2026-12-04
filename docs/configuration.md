@@ -213,9 +213,10 @@ receipt records `possible_duplicates`.
 | `RP_SCENARIO_ATTRIBUTE_KEYS` | `scenario_attribute_keys` | `component,team,owner,layer,priority,browser,tms` | Comma-separated allowlist, or YAML list |
 | `RP_SCENARIO_ATTRIBUTES` | `scenario_attributes` | `[]` | Environment: JSON object/list; YAML: defaults for business attributes |
 | `RP_SCENARIO_LINKS_ENABLED` | `scenario_links_enabled` | `false` | Boolean; description links, independent from attributes |
+| `RP_SCENARIO_RERUN_COMMAND_ENABLED` | `scenario_rerun_command_enabled` | `false` | Boolean; copyable POSIX command in the Scenario description, independent from links |
 | `RP_SOURCE_URL_TEMPLATE` | `source_url_template` | Unset | Source URL template with `{commit}`, `{path}`, `{line}` |
 | `RP_SOURCE_COMMIT` | `source_commit` | Unset | Full hexadecimal commit ID |
-| `RP_SOURCE_ROOT` | `source_root` | Working directory | Root for source-link paths |
+| `RP_SOURCE_ROOT` | `source_root` | Working directory | Repository root for Source links and local rerun selectors; set explicitly when Cucumber starts in a subdirectory |
 | `RP_CI_RUN_URL` | `ci_run_url` | Unset | Explicit complete CI run URL; no automatic provider detection |
 | `RP_TMS_URL_TEMPLATE` | `tms_url_template` | Unset | TMS URL template with `{id}` |
 
