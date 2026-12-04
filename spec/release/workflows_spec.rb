@@ -23,7 +23,7 @@ RSpec.describe "Release workflow security and validation contract" do
     expect(release.dig("jobs", "publish", "needs")).to contain_exactly("preflight", "validate")
     # Psych's YAML 1.1 parser treats the bare GitHub key `on` as true.
     expect(ci.fetch(true).fetch("push")).to eq("branches" => ["**"])
-    expect(release.fetch(true)).to eq("push" => { "tags" => ["v*"] })
+    expect(release.fetch(true)).to eq("push" => { "tags" => ["v2.*"] })
     expect(ci.fetch(true)).not_to have_key("pull_request_target")
     expect(validation.fetch(true).keys).to eq(["workflow_call"])
   end
@@ -87,9 +87,9 @@ RSpec.describe "Release workflow security and validation contract" do
     commands = steps.filter_map { |step| step["run"] }
     expect(commands.index("bundle exec rspec")).to be < commands.index("bundle exec cucumber")
     gate = validation.dig("jobs", "gate")
-    expect(gate.fetch("needs")).to contain_exactly("test", "legacy")
+    expect(gate.fetch("needs")).to contain_exactly("test")
     expect(gate.fetch("if")).to eq("always()")
-    expect(gate.fetch("steps").last.fetch("run")).to include('test "$CURRENT_RESULT" = success', 'test "$LEGACY_RESULT" = success')
+    expect(gate.fetch("steps").last.fetch("run")).to eq("test \"$CURRENT_RESULT\" = success\n")
     artifact_job = validation.dig("jobs", "bundle")
     expect(artifact_job.fetch("needs")).to eq("gate")
     expect(artifact_job.fetch("steps").filter_map { |step| step["run"] }.last).to include("ruby script/release/cli.rb build")
@@ -115,114 +115,15 @@ RSpec.describe "Release workflow security and validation contract" do
     expect(resume.dig("concurrency", "cancel-in-progress")).to be(false)
   end
 
-  it "tests real immutable legacy source across supported Ruby/Cucumber cells without altering its gemspec" do
-    legacy = validation.dig("jobs", "legacy")
-    expect(legacy.dig("strategy", "matrix")).to eq("ruby" => %w[3.1 3.3], "cucumber" => %w[9 10])
-    steps = legacy.fetch("steps")
-    checkout = steps.find { |step| step["uses"] == "actions/checkout@v6" }
-    expect(checkout.dig("with", "ref")).to eq("4ca2f770e0a84e83688f165ba04b4db8ef855cf9")
-    driver = steps.find { |step| step.dig("with", "path") == ".ci-driver" }
-    expect(driver.fetch("with")).to include("ref" => "${{ github.sha }}", "persist-credentials" => false,
-                                             "sparse-checkout-cone-mode" => false)
-    drivers = %w[legacy_fault_process.rb legacy_portability.rb legacy_portability_specs.rb]
-      .map { |name| "spec/fixtures/#{name}" }
-    expect(driver.dig("with", "sparse-checkout").lines.map(&:strip)).to eq(drivers)
-    expect(legacy.dig("env", "LEGACY_SOURCE_ROOT")).to eq("${{ github.workspace }}")
-    runs = steps.filter_map { |step| step["run"] }.join("\n")
-    expect(runs).to include("bundle exec rspec", "bundle exec cucumber", "bundle install --jobs 4",
-                           "refs/tags/v1.3.1^{commit}", "git diff --exit-code -- . ':!Gemfile' ':!Gemfile.lock'")
-    originals = %w[spec/day2/fault_process_spec.rb spec/reportportal_cucumber/cucumber/world_spec.rb
-                   spec/reportportal_cucumber/cucumber/m4a_public_delivery_integration_spec.rb]
-    suite = steps.find { |step| step.fetch("run", "").include?("legacy_args=(") }
-    normalized = suite.fetch("run")
-    arguments = Shellwords.split(normalized.match(/\Alegacy_args=\((.*?)\n\)/m)[1])
-    expect(arguments).to eq(["spec", ".ci-driver/spec/fixtures/legacy_fault_process.rb",
-      ".ci-driver/spec/fixtures/legacy_portability_specs.rb", "--exclude-pattern",
-      "spec/{#{originals.map { |path| path.delete_prefix('spec/') }.join(',')}}"])
-    expect(normalized).to include('bundle exec rspec "${legacy_args[@]}" --dry-run --format json',
-                                  'bundle exec rspec "${legacy_args[@]}"')
-    expect(suite.fetch("env")).to eq("M4A_CHILD_EVIDENCE_DIR" => "${{ runner.temp }}/legacy-m4a")
-    audit = steps.find { |step| step["name"] == "Require unchanged baseline production source" }
-    expect(audit.fetch("if")).to eq("always()")
-    expect(audit.fetch("run")).to include("sha256sum --check .ci-driver/legacy-production.sha256",
-                                          *originals, *drivers.map { |path| ".ci-driver/#{path}" })
-    artifacts = steps.find { |step| step["uses"] == "actions/upload-artifact@v6" }
-    expect(artifacts.fetch("if")).to eq("always()")
-    expect(artifacts.dig("with", "include-hidden-files")).to be(true)
-    expect(artifacts.dig("with", "path").lines.map(&:strip)).to contain_exactly(
-      "Gemfile.lock", *originals, *drivers.map { |path| ".ci-driver/#{path}" },
-      ".ci-driver/legacy-production.sha256", "${{ runner.temp }}/legacy-m4a/public-delivery-child.json",
-      "${{ runner.temp }}/legacy-m4a/attempt-admissions.ndjson", "${{ runner.temp }}/legacy-discovery.json"
-    )
-    original = File.read(File.join(root, "spec/fixtures/legacy_fault_process.rb"))
-    expect(original).to include("4b2e01d3343dba4d1d902b8cc835e7c29a82893efb87241453783fcb379ced70",
-                               'Gem.loaded_specs.fetch("cucumber").version.to_s')
-    expect(runs).not_to include('File.write("reportportal-cucumber-ruby.gemspec"', "gem push", "kubectl apply")
-  end
-
-  it "executes the exact legacy workflow discovery and rejects the former duplicate-loading command" do
-    step = validation.dig("jobs", "legacy", "steps").find { |entry| entry.fetch("run", "").include?("legacy_args=(") }
-    command = step.fetch("run")
-    originals = {
-      "spec/day2/fault_process_spec.rb" => 7,
-      "spec/reportportal_cucumber/cucumber/world_spec.rb" => 8,
-      "spec/reportportal_cucumber/cucumber/m4a_public_delivery_integration_spec.rb" => 1
-    }
-    retained = {
-      "spec/remaining_spec.rb" => 873,
-      ".ci-driver/spec/fixtures/legacy_fault_process.rb" => 7,
-      ".ci-driver/spec/fixtures/legacy_portability_specs.rb" => 9
-    }
-    correct = "spec/{#{originals.keys.map { |path| path.delete_prefix('spec/') }.join(',')}}"
-    broken = "{#{originals.keys.join(',')}}"
-    expect(command.scan(correct).length).to eq(1)
-
-    Dir.mktmpdir("legacy-discovery-") do |directory|
-      originals.merge(retained).each do |relative, count|
-        path = File.join(directory, relative)
-        FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, <<~RUBY)
-          File.open(ENV.fetch("DISCOVERY_LOAD_AUDIT"), "a") { |file| file.puts([Process.pid, #{relative.inspect}].join("\t")) }
-          RSpec.describe #{relative.inspect} do
-            #{count}.times { |index| it("case \#{index}") {} }
-          end
-        RUBY
-      end
-
-      { "correct" => command, "broken" => command.sub(correct, broken) }.each do |variant, script|
-        output = File.join(directory, variant)
-        FileUtils.mkdir_p(output)
-        audit = File.join(output, "loads.tsv")
-        env = { "BUNDLE_GEMFILE" => File.join(root, "Gemfile"), "RUNNER_TEMP" => output,
-                "DISCOVERY_LOAD_AUDIT" => audit }
-        stdout, stderr, status = Open3.capture3(env, "/bin/bash", "-e", "-o", "pipefail", "-c", script, chdir: directory)
-        discovery = JSON.parse(File.read(File.join(output, "legacy-discovery.json")))
-        examples = discovery.fetch("examples")
-        loads = File.readlines(audit).map { |line| line.strip.split("\t", 2) }.group_by(&:first)
-        expect(examples.map { |example| example.fetch("id") }.uniq.length).to eq(examples.length)
-
-        if variant == "correct"
-          expect(status.success?).to be(true), "#{stdout}\n#{stderr}"
-          expect(examples.length).to eq(889)
-          expect(examples.group_by { |example| example.fetch("file_path").delete_prefix("./") }.transform_values(&:length)).to eq(retained)
-          expect(loads.length).to eq(2), "discovery and full run must each load their own fixtures"
-          loads.each_value { |entries| expect(entries.map(&:last)).to contain_exactly(*retained.keys) }
-          expect(stdout).to include("889 examples, 0 failures")
-        else
-          expect(status.success?).to be(false), "the malformed pattern must stop at the discovery gate"
-          expect(examples.length).to eq(905)
-          expect(loads.length).to eq(1), "no full run is permitted after duplicate discovery"
-          expect(loads.values.first.map(&:last)).to contain_exactly(*originals.keys, *retained.keys)
-          expect(stdout).not_to include("905 examples, 0 failures")
-        end
-      end
-    end
+  it "does not run the retired SDK 1.x matrix in current CI or release validation" do
+    expect(validation.fetch("jobs").keys).to contain_exactly("test", "gate", "bundle")
   end
 
   it "uses fixed release-line ancestry checks and rejects all unsupported major tags" do
-    [release.dig("jobs", "preflight"), release.dig("jobs", "publish"), resume.dig("jobs", "preflight")].each do |job|
+    [release.dig("jobs", "preflight"), release.dig("jobs", "publish")].each do |job|
       scripts = job.fetch("steps").filter_map { |step| step["run"] }.join("\n")
-      expect(scripts).to include("refs/remotes/origin/maintenance/1.x", "refs/remotes/origin/codex/cucumber-12", "v1.3.1:4ca2f770e0a84e83688f165ba04b4db8ef855cf9", "*) exit 1")
+      expect(scripts).to include("refs/remotes/origin/codex/cucumber-12", "v2.*)", "*) exit 1")
+      expect(scripts).not_to include("v1.*)", "refs/remotes/origin/maintenance/1.x")
       expect(scripts).not_to include("RELEASE_BRANCH", "ANCESTRY_REF")
     end
   end

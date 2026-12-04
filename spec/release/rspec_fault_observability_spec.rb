@@ -41,23 +41,8 @@ RSpec.describe "RSpec fault diagnostic retention" do
     expect(cucumber.fetch("env", {})).not_to have_key("M4_D_EVIDENCE_DIR")
   end
 
-  it "hands legacy captures to the unchanged full suite without replacing its original environment or arguments" do
-    suite = named_step("legacy", "Run the legacy RSpec suite with explicit test-only fixture normalization")
-    expect(suite.fetch("env")).to eq("M4A_CHILD_EVIDENCE_DIR" => "${{ runner.temp }}/legacy-m4a")
-    expect(suite.fetch("run").lines.first.chomp).to eq("legacy_args=(")
-    expect(suite.fetch("run").lines.last.chomp).to eq('bundle exec rspec "${legacy_args[@]}"')
-    expect(suite.fetch("run")).to include(
-      'bundle exec rspec "${legacy_args[@]}" --dry-run --format json --out "$RUNNER_TEMP/legacy-discovery.json"',
-      'summary.fetch("example_count") == 889', 'ids.uniq.length == 889',
-      'summary.fetch("failure_count").zero?', 'summary.fetch("pending_count").zero?'
-    )
-    expect(steps("legacy").index(prepare("legacy"))).to be < steps("legacy").index(suite)
-    expect(named_step("legacy", "Run the full released baseline offline Cucumber profile").fetch("run"))
-      .to eq("bundle exec cucumber")
-  end
-
-  { "test" => "rspec-fault-diagnostics", "legacy" => "legacy-rspec-fault-diagnostics" }.each do |job, directory|
-    it "prepares only #{job}'s synthetic capture directories and exports only the intended legacy inputs" do
+  { "test" => "rspec-fault-diagnostics" }.each do |job, directory|
+    it "prepares only #{job}'s synthetic capture directories without changing its environment" do
       Dir.mktmpdir("workflow-fault-captures-") do |temporary|
         environment_file = File.join(temporary, "github-env")
         File.write(environment_file, "")
@@ -77,10 +62,7 @@ RSpec.describe "RSpec fault diagnostic retention" do
           expect(File.directory?(path)).to be(true)
           expect(File.stat(path).mode & 0o777).to eq(0o700)
         end
-        expected = job == "legacy" ? [
-          "DAY2_LOCAL_CAPTURE=#{capture}/day2\n", "M4_D_EVIDENCE_DIR=#{capture}/m4d\n"
-        ] : []
-        expect(File.readlines(environment_file)).to eq(expected)
+        expect(File.readlines(environment_file)).to be_empty
       end
     end
 
@@ -93,9 +75,7 @@ RSpec.describe "RSpec fault diagnostic retention" do
         "path" => "${{ runner.temp }}/#{directory}/", "include-hidden-files" => true,
         "retention-days" => 7, "if-no-files-found" => "warn"
       )
-      name = job == "test" ? 'rspec-faults-ruby-${{ matrix.ruby }}-${{ github.run_attempt }}' :
-        'legacy-rspec-faults-ruby-${{ matrix.ruby }}-cucumber-${{ matrix.cucumber }}-${{ github.run_attempt }}'
-      expect(upload.dig("with", "name")).to eq(name)
+      expect(upload.dig("with", "name")).to eq('rspec-faults-ruby-${{ matrix.ruby }}-${{ github.run_attempt }}')
       suite = steps(job).find { |step| step.fetch("run", "").include?("bundle exec rspec") }
       expect(steps(job).index(upload)).to be > steps(job).index(suite)
       expect(upload.dig("with", "path")).not_to match(/\*|\.\.|GITHUB_ENV|workspace|credentials/i)
@@ -103,7 +83,7 @@ RSpec.describe "RSpec fault diagnostic retention" do
   end
 
   it "keeps native console output and avoids inherited RSpec formatting or failure suppression" do
-    %w[test legacy].each do |job|
+    %w[test].each do |job|
       definition = validation.fetch("jobs").fetch(job)
       expect(definition.fetch("env").keys).not_to include("SPEC_OPTS", "RSPEC_OPTS", "RUBYOPT")
       definition.fetch("steps").each do |step|
@@ -121,15 +101,8 @@ RSpec.describe "RSpec fault diagnostic retention" do
     end
   end
 
-  it "leaves matrix selection, frozen provenance, existing legacy artifacts, and release upload ordering intact" do
+  it "keeps the supported matrix and release upload ordering intact" do
     expect(validation.dig("jobs", "test", "strategy", "matrix")).to eq("ruby" => %w[3.3 3.4])
-    expect(validation.dig("jobs", "legacy", "strategy", "matrix"))
-      .to eq("ruby" => %w[3.1 3.3], "cucumber" => %w[9 10])
-    checkout = steps("legacy").find { |step| step["uses"] == "actions/checkout@v6" }
-    expect(checkout.dig("with", "ref")).to eq("4ca2f770e0a84e83688f165ba04b4db8ef855cf9")
-    original_upload = named_step("legacy", "Retain the exact legacy dependency resolution")
-    expect(steps("legacy").index(original_upload)).to be < steps("legacy").index(retention("legacy"))
-    expect(original_upload.dig("with", "path")).not_to include("rspec-fault-diagnostics")
     expect(steps("bundle").last).to include("name" => "Preserve validated release bundle", "id" => "artifacts")
     expect(steps("bundle").last.dig("with", "path")).to eq("${{ runner.temp }}/release-bundle/")
     expect(steps("bundle").filter_map { |step| step["run"] }.last)
