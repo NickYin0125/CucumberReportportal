@@ -56,4 +56,14 @@ RSpec.describe "Ledger Outline descriptions" do
     expect(ReportportalCucumber.logger).to receive(:warn).with("ReportPortal presentation failed; using baseline format").once
     expect(description(source)).to eq(expected)
   end
+
+  it "does not turn the source of an unresolved Outline row into a row link" do
+    links = [{ label: "Source", url: "https://code.example/outline.feature#L4" }]
+    formatted = formatter.send(
+      :extract_scenario_description, feature_uri: "features/outline.feature", scenario_line: 4,
+      metadata: { outline: true, description: "Original" }, links: links
+    )
+
+    expect(formatted).to eq("Original\n\n[Source](<https://code.example/outline.feature#L4>)")
+  end
 end

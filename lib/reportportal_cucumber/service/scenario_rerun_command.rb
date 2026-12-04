@@ -2,7 +2,6 @@
 
 require "shellwords"
 require_relative "scenario_links"
-require_relative "../presentation/markdown_text"
 
 module ReportportalCucumber
   module Service
@@ -15,7 +14,7 @@ module ReportportalCucumber
       # @param feature_uri [String] Source file expanded against the Cucumber working directory.
       # @param source_root [String] Repository root used when copying the command.
       # @param source [Hash, nil] Trusted scenario metadata from the Cucumber AST.
-      # @return [String, nil] Markdown paragraph, omitted when selection or display is ambiguous.
+      # @return [String, nil] A single shell command, omitted when selection or display is ambiguous.
       def build(feature_uri:, source_root:, source:)
         return unless source
 
@@ -30,18 +29,14 @@ module ReportportalCucumber
         # Prevent a filename from being interpreted as an option or an @rerun file.
         prefix = path.start_with?("-", "@") ? "./" : ""
         selector = "#{prefix}#{path}:#{line}"
-        # Keep ordinary paths readable. Escaped spaces in longer whitespace runs
-        # also survive a renderer that collapses spaces in inline code.
+        # Keep ordinary paths readable even in renderers that collapse repeated spaces.
         argument = selector.include?("  ") ? Shellwords.escape(selector) : "'#{selector.gsub("'") { %q('"'"') }}'"
         command = "bundle exec cucumber #{argument}"
         return if command.bytesize > MAX_COMMAND_BYTES
 
-        width = command.scan(/`+/).map(&:length).max.to_i + 1
-        return if width > Presentation::MarkdownText::MAX_FENCE_BYTES
         return unless source_file_inside_root?(source_root, path)
 
-        fence = "`" * width
-        "**Run locally** #{fence}#{command}#{fence}"
+        command
       rescue ArgumentError, EncodingError, SystemCallError
         nil
       end

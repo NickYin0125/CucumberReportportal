@@ -582,19 +582,16 @@ module ReportportalCucumber
         rule_key, rule_item = ensure_rule_item(feature_uri, source_metadata, start_time: event_time, parent: suite_item)
         feature_parent_uuid = rule_item&.uuid || runtime_context.current_feature_uuid || suite_item.uuid
         start_time = monotonic_timestamp(event_time)
-        scenario_description = extract_scenario_description(
-          feature_uri: feature_uri,
-          scenario_line: scenario_line,
-          metadata: source_metadata
-        )
         code_ref = ReportPortal::Models.build_code_ref(feature_uri: feature_uri, scenario_line: scenario_line)
         explicit_test_case_id = explicit_test_case_id_for(event)
-        scenario_description = build_scenario_links_description(
-          description: scenario_description,
+        scenario_links = resolve_scenario_links(
           feature_uri: feature_uri,
           scenario_line: scenario_line,
           source: source_metadata,
           explicit_id: explicit_test_case_id
+        )
+        scenario_description = extract_scenario_description(
+          feature_uri: feature_uri, scenario_line: scenario_line, metadata: source_metadata, links: scenario_links
         )
         identity = scenario_identity(
           feature_uri: feature_uri,
@@ -1633,13 +1630,12 @@ module ReportportalCucumber
         nil
       end
 
-      # @param description [String, nil]
       # @param feature_uri [String]
       # @param scenario_line [Integer]
       # @param source [Hash, nil]
       # @param explicit_id [String, nil]
-      # @return [String, nil]
-      def build_scenario_links_description(description:, feature_uri:, scenario_line:, source:, explicit_id:)
+      # @return [Array<Hash>] Validated links, in presentation order.
+      def resolve_scenario_links(feature_uri:, scenario_line:, source:, explicit_id:)
         enabled = if @config.respond_to?(:scenario_links_enabled?)
                     @config.scenario_links_enabled?
                   elsif @config.respond_to?(:scenario_links_enabled)
@@ -1647,10 +1643,11 @@ module ReportportalCucumber
                   else
                     false
                   end
-        return description unless enabled
+        return [] unless enabled
 
         result = Service::ScenarioLinks.build(
-          description: description,
+          description: nil,
+          render_references: false,
           feature_uri: expanded_scenario_source_uri(feature_uri),
           scenario_line: scenario_line,
           example_row_line: source&.fetch(:example_row_line, nil),
@@ -1662,10 +1659,10 @@ module ReportportalCucumber
           tms_url_template: optional_config_value(:tms_url_template)
         )
         warn_scenario_link_diagnostics(result.diagnostics)
-        result.description
+        result.links
       rescue StandardError => error
         ReportportalCucumber.logger.warn("Scenario links unavailable (#{error.class})")
-        description
+        []
       end
 
       # @param name [Symbol]
@@ -1782,25 +1779,32 @@ module ReportportalCucumber
 
       # @param feature_uri [String]
       # @param scenario_line [Integer]
+      # @param metadata [Hash, nil]
+      # @param links [Array<Hash>]
       # @return [String, nil]
-      def extract_scenario_description(feature_uri:, scenario_line:, metadata: nil)
-        command = if optional_config_value(:scenario_rerun_command_enabled?)
-                    Service::ScenarioRerunCommand.build(
-                      feature_uri: expanded_scenario_source_uri(feature_uri),
-                      source_root: optional_config_value(:source_root),
-                      source: metadata
-                    )
-                  end
-        metadata ||= @ast_metadata.scenario(uri: feature_uri, location_line: scenario_line)
-        return unless metadata
-
-        Presentation::Fallback.render(fallback: -> { scenario_description(metadata, presentation: false) }) do
-          scenario_description(metadata, presentation: true, command: command)
+      def extract_scenario_description(feature_uri:, scenario_line:, metadata: nil, links: [])
+        execution_source = metadata
+        metadata ||= @ast_metadata.scenario(uri: feature_uri, location_line: scenario_line) || {}
+        Presentation::Fallback.render(fallback: -> { scenario_description(metadata, presentation: false, links: links) }) do
+          command = if optional_config_value(:scenario_rerun_command_enabled?)
+                      Service::ScenarioRerunCommand.build(
+                        feature_uri: expanded_scenario_source_uri(feature_uri),
+                        source_root: optional_config_value(:source_root),
+                        source: execution_source
+                      )
+                    end
+          scenario_description(metadata, presentation: true, command: command, links: links)
         end
       end
 
-      def scenario_description(metadata, presentation:, command: nil)
+      def scenario_description(metadata, presentation:, command: nil, links: [])
         parts = []
+        source_url = links.find { |link| link[:label] == "Source" }&.fetch(:url)
+        # Do not label a declaration link as an Examples row.
+        row_line = metadata[:example_row_line]
+        example_source = source_url if presentation && row_line.is_a?(Integer) && row_line.positive?
+        references = links.reject { |link| link[:label] == "Source" }
+
         parts << metadata[:description]
         if metadata[:rule_name]
           name = metadata[:rule_name]
@@ -1809,7 +1813,7 @@ module ReportportalCucumber
         end
         if metadata[:examples_name] || metadata[:example_row_line]
           if presentation
-            parts.concat(outline_row_description(metadata, command))
+            parts.concat(outline_row_description(metadata, example_source))
           else
             name = metadata[:examples_name]
             parts << "Examples: #{name}" if name
@@ -1817,18 +1821,24 @@ module ReportportalCucumber
             parameters = metadata[:parameters]
             parts << parameter_description_table(parameters, presentation: false) if parameters
           end
-        else
-          parts << command
+        end
+        parts.concat(scenario_navigation_parts(command, example_source ? nil : source_url))
+        unless references.empty?
+          parts << "### References"
+          parts << references.map { |link| scenario_link(link.fetch(:label), link.fetch(:url)) }.join(" | ")
         end
         parts.compact.reject { |part| part.to_s.empty? }.join("\n\n").then { |value| value.empty? ? nil : value }
       end
 
       # Display-only; source parameter order and identity values remain untouched.
-      def outline_row_description(metadata, command)
+      def outline_row_description(metadata, source_url)
         name = metadata[:examples_name]
         label = name.to_s.empty? ? "Examples" : "Examples: #{Presentation::MarkdownText.inline(name)}"
         line = metadata[:example_row_line]
-        label += " \u00b7 line #{Presentation::MarkdownText.inline(line)}" if line
+        if line
+          line_label = "line #{Presentation::MarkdownText.inline(line)}"
+          label += " \u00b7 #{source_url ? scenario_link(line_label, source_url) : line_label}"
+        end
         parameters = metadata[:parameters] || {}
         short = parameters.length <= 4 && parameters.values.all? do |value|
           text = value.to_s
@@ -1841,7 +1851,19 @@ module ReportportalCucumber
                   else
                     parameter_description_table(parameters)
                   end
-        ["**#{label}**", command, summary]
+        ["**#{label}**", summary]
+      end
+
+      def scenario_navigation_parts(command, source_url)
+        source = scenario_link("Source", source_url) if source_url
+        return [source] unless command
+
+        label = source ? "**Run locally** \u00b7 #{source}" : "**Run locally**"
+        [label, "```\n#{command}\n```"]
+      end
+
+      def scenario_link(label, url)
+        "[#{label}](<#{url}>)"
       end
 
       # @param event [Object]

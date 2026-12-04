@@ -3,14 +3,13 @@
 require "spec_helper"
 
 RSpec.describe ReportportalCucumber::Cucumber::Formatter do
-  it "adds references to the existing scenario description without changing scenario identity or shape" do
+  it "links the Examples row without changing scenario identity or shape" do
     formatter, api, runtime = formatter_fixture(
       enabled: true,
       description: "Existing scenario prose\n\n| input | value |",
       source: { example_row_line: 23 }
     )
-    result = Struct.new(:description, :links, :diagnostics).new(
-      "Existing scenario prose\n\n| input | value |\n\n### References\n\n[Source](<https://code.example/a.feature#L23>)",
+    result = Struct.new(:links, :diagnostics).new(
       [{ label: "Source", url: "https://code.example/a.feature#L23" }],
       []
     )
@@ -25,7 +24,8 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     expect(api).to receive(:start_item) do |**arguments|
       expect(arguments).to include(
         name: "Scenario: Case", type: "STEP", has_stats: true, retry: false,
-        description: result.description
+        description: "Existing scenario prose\n\n| input | value |\n\n" \
+                     "**Examples \u00b7 [line 23](<https://code.example/a.feature#L23>)**"
       )
       expect(arguments).not_to have_key(:links)
       expect(arguments.fetch(:test_case_id)).to eq(
@@ -42,7 +42,8 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     formatter.send(:handle_test_case_started, "tags" => ["@tms:CASE-42"])
 
     expect(Thread.current[:m3c_links_arguments]).to include(
-      description: "Existing scenario prose\n\n| input | value |",
+      description: nil,
+      render_references: false,
       feature_uri: File.expand_path("feature.feature", Dir.pwd),
       scenario_line: 8,
       example_row_line: 23,
@@ -75,8 +76,7 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
 
   it "keeps safe diagnostic reasons and does not discard valid sibling links" do
     formatter, api, = formatter_fixture(enabled: true, description: "Keep this text")
-    result = Struct.new(:description, :links, :diagnostics).new(
-      "Keep this text\n\n### References\n\n[CI Run](<https://ci.example/run/1>)",
+    result = Struct.new(:links, :diagnostics).new(
       [{ label: "CI Run", url: "https://ci.example/run/1" }],
       [{ reason: :source_unavailable, id: "CASE-SECRET", url: "https://user:secret@example.test" }]
     )
@@ -86,7 +86,7 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     stub_const("ReportportalCucumber::Service::ScenarioLinks", builder)
     expect(ReportportalCucumber.logger).to receive(:warn).with("Scenario link omitted (source_unavailable)")
     expect(api).to receive(:start_item) do |**arguments|
-      expect(arguments[:description]).to eq(result.description)
+      expect(arguments[:description]).to eq("Keep this text\n\n### References\n\n[CI Run](<https://ci.example/run/1>)")
       "scenario-uuid"
     end
 
@@ -95,8 +95,8 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
 
   it "maps unknown diagnostic text to a fixed reason without leaking it" do
     formatter, api, = formatter_fixture(enabled: true, description: "Original text")
-    result = Struct.new(:description, :links, :diagnostics).new(
-      "Original text", [], [{ reason: "secret_marker" }]
+    result = Struct.new(:links, :diagnostics).new(
+      [], [{ reason: "secret_marker" }]
     )
     builder = Module.new do
       define_singleton_method(:build) { |**| result }
@@ -187,7 +187,6 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     allow(formatter).to receive(:extract_scenario_line).and_return(8)
     allow(formatter).to receive(:event_location_line).and_return(8)
     allow(formatter).to receive(:extract_parameters).and_return(nil)
-    allow(formatter).to receive(:extract_scenario_description).and_return(description)
     allow(formatter).to receive(:monotonic_timestamp) { |time| time }
     allow(formatter).to receive(:safe_reporting_call) { |fallback: nil, &block| block.call }
     allow(formatter).to receive(:build_scenario_key).and_return("scenario-key")
@@ -200,7 +199,7 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     formatter.instance_variable_set(:@config, config)
     formatter.instance_variable_set(:@api, api)
     formatter.instance_variable_set(:@runtime_context, runtime)
-    formatter.instance_variable_set(:@ast_metadata, double(scenario: source))
+    formatter.instance_variable_set(:@ast_metadata, double(scenario: source.merge(description: description)))
     formatter.instance_variable_set(:@scenario_states, {})
     formatter.instance_variable_set(:@launch_uuid, "launch-uuid")
     [formatter, api, runtime]

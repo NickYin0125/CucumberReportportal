@@ -424,8 +424,9 @@ export RP_SOURCE_COMMIT="${CI_COMMIT_SHA:-$(git rev-parse HEAD)}"
 export RP_SOURCE_ROOT="${CI_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
 ```
 
-In ReportPortal, open the Scenario description, follow **Source** to confirm
-the revision, then copy the command next to **Run locally**, for example,
+In ReportPortal, open the Scenario description. Follow the **Examples** line
+number for an Outline, or **Source** for an ordinary Scenario, to confirm the
+revision. Copy the code block below **Run locally**, for example,
 `bundle exec cucumber 'features/clearing/payment flow.feature:169'`.
 Run it from the configured repository root on the same commit as the original
 execution, or use Source to confirm the selected line is unchanged. Add your
@@ -437,11 +438,15 @@ The SDK never runs the displayed command.
 
 A plain Scenario selects its declaration line. A Scenario Outline or Scenario
 Template selects one **Examples data row**, not the declaration line that can
-select the entire group. The Examples heading shows the block name and line
-before the parameter summary or table. No command is shown if the SDK cannot
-identify a precise selector or safely display it. A missing commit suppresses
-Source but does not suppress a valid local command; CI Run and TMS keep their
-existing settings. Existing Launch descriptions are not retroactively updated.
+select the entire group. The Examples heading (and its line link, if available)
+sits directly above the parameter summary or table. The command appears after
+the parameters and visually wraps on narrow screens without inserting a newline
+into the command. For an ordinary Scenario, Source sits next to **Run locally**,
+or on its own if the command is disabled. **References** is reserved for
+available CI Run and TMS links. No command is shown if the SDK cannot identify a
+precise selector or safely display it. A missing commit suppresses Source but
+does not suppress a valid local command. Existing Launch descriptions are not
+retroactively updated.
 
 ## Video and external storage
 

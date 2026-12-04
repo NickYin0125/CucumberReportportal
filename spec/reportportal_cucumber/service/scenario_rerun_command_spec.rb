@@ -23,9 +23,9 @@ RSpec.describe ReportportalCucumber::Service::ScenarioRerunCommand do
   it "uses the declaration line for plain scenarios and the data line for outlines" do
     path = create_feature("normal case.feature")
     expect(build(path, outline: false, scenario_line: 7))
-      .to eq("**Run locally** `bundle exec cucumber 'normal case.feature:7'`")
+      .to eq("bundle exec cucumber 'normal case.feature:7'")
     expect(build(path, outline: true, scenario_line: 7, example_row_line: 18))
-      .to eq("**Run locally** `bundle exec cucumber 'normal case.feature:18'`")
+      .to eq("bundle exec cucumber 'normal case.feature:18'")
   end
 
   it "does not fall back to the outline declaration, guess at the shape, or accept an invalid line" do
@@ -37,18 +37,17 @@ RSpec.describe ReportportalCucumber::Service::ScenarioRerunCommand do
     expect(build(path, scenario_line: 7)).to be_nil
   end
 
-  it "preserves special characters in exactly one selector, with a safe Markdown delimiter" do
+  it "preserves special characters in exactly one selector" do
     filename = "-caf\u00e9's `sample` & $(false) 1.feature"
-    rendered = build(create_feature(filename), outline: false, scenario_line: 9)
-    expect(rendered).to start_with("**Run locally** ``")
-    expect(Shellwords.split(rendered.delete_prefix("**Run locally** ``").delete_suffix("``")))
+    command = build(create_feature(filename), outline: false, scenario_line: 9)
+    expect(Shellwords.split(command))
       .to eq(["bundle", "exec", "cucumber", "./#{filename}:9"])
   end
 
   it "preserves two consecutive spaces without relying on the renderer's whitespace rules" do
     filename = "two  spaces.feature"
-    rendered = build(create_feature(filename), outline: false, scenario_line: 9)
-    expect(Shellwords.split(rendered.delete_prefix("**Run locally** `").delete_suffix("`")).last)
+    command = build(create_feature(filename), outline: false, scenario_line: 9)
+    expect(Shellwords.split(command).last)
       .to eq("#{filename}:9")
   end
 
@@ -60,8 +59,7 @@ RSpec.describe ReportportalCucumber::Service::ScenarioRerunCommand do
       [
         file, File.join(@root, "escape.feature"), File.join(@root, "missing.feature"),
         File.join(@root, "../case.feature"), File.join(@root, "%2e%2e/case.feature"),
-        create_feature("not a feature.txt"), create_feature("invisible\u202E.feature"),
-        create_feature("`" * 33 + ".feature")
+        create_feature("not a feature.txt"), create_feature("invisible\u202E.feature")
       ].each { |path| expect(build(path, outline: false, scenario_line: 9)).to be_nil }
     end
   end

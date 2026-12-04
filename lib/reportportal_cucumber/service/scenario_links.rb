@@ -34,10 +34,11 @@ module ReportportalCucumber
       # @param source_root [String]
       # @param ci_run_url [String, nil]
       # @param tms_url_template [String, nil]
+      # @param render_references [Boolean] Use false to place validated links in a custom description.
       # @return [Result]
       def build(description:, feature_uri:, scenario_line:, example_row_line: nil, explicit_id: nil,
                 source_url_template: nil, source_commit: nil, source_root:, ci_run_url: nil,
-                tms_url_template: nil)
+                tms_url_template: nil, render_references: true)
         links = []
         diagnostics = []
 
@@ -51,7 +52,7 @@ module ReportportalCucumber
         tms = tms_link(tms_url_template, explicit_id)
         add_link(links, diagnostics, "TMS", tms, :tms_link_unavailable) if tms_url_template
 
-        description_result = links.empty? ? description : append_links(description, links)
+        description_result = render_references && !links.empty? ? append_links(description, links) : description
         Result.new(
           description: deep_copy_freeze(description_result),
           links: deep_copy_freeze(links),

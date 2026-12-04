@@ -34,23 +34,28 @@ RSpec.describe "Scenario rerun from the ReportPortal description" do
         [link, command, combined, missing].each do |item|
           expect(stable_payload(item)).to eq(stable_payload(baseline))
         end
-        expect(link.fetch("description")).to include("[Source](<#{url}>)")
+        source_text = value == "ordinary" ? "Source" : "line #{line}"
+        source_link = "[#{source_text}](<#{url}>)"
+        expect(link.fetch("description")).to include(source_link)
         expect(link.fetch("description")).not_to include("Run locally")
         expect(command.fetch("description")).not_to include("References")
-        expect(entry).to include("[Source](<#{url}>)")
+        expect(entry.scan(url).size).to eq(1)
+        expect(entry).not_to include("References")
         expect(missing.fetch("description")).to eq(command.fetch("description"))
         expect(baseline.fetch("description")).not_to include("References", "Run locally")
-        display_command = entry.lines.find { |row| row.start_with?("**Run locally**") }.strip.delete_prefix("**Run locally** `").delete_suffix("`")
+        display_command = entry[/^```\n(bundle exec cucumber [^\n]+)\n```$/, 1]
+        expect(display_command).not_to be_nil
         expect(Shellwords.split(display_command)).to eq(["bundle", "exec", "cucumber", selector])
-        expect(entry.sub(/\n\n\*\*Run locally\*\* [^\n]+/, "")).to eq(link.fetch("description"))
 
         if value == "ordinary"
-          expect(entry).to start_with("This scenario has no Examples table.\n\n**Run locally**")
+          expect(entry).to start_with("This scenario has no Examples table.\n\n**Run locally** \u00b7 #{source_link}\n\n")
+          expect(link.fetch("description")).to end_with("\n\n#{source_link}")
         else
           block = value == "gamma" ? "Long responses" : "Short responses"
-          expect(entry).to include("**Examples: #{block} \u00b7 line #{line}**\n\n**Run locally**")
           params = value == "gamma" ? "| case | Expected Message |" : "`case` = `#{value}`"
-          expect(entry).to include("#{display_command}`\n\n#{params}")
+          expect(entry).to include("**Examples: #{block} \u00b7 #{source_link}**\n\n#{params}")
+          expect(entry.index(params)).to be < entry.index("**Run locally**\n\n```")
+          expect(command.fetch("description")).to include("**Examples: #{block} \u00b7 line #{line}**")
         end
 
         execute_command(root, display_command, [value])
