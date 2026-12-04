@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.5 - 2026-12-04
+
+- Add opt-in `RP_SCENARIO_RERUN_COMMAND_ENABLED` to copy an exact Cucumber command from a Scenario description. Plain scenarios select the declaration; Outlines and Templates select the executed Examples row. Ambiguous selectors are omitted.
+- Place the clickable Source line above the Examples parameters and the rerun command in a separate code block. Show Source beside Run locally for ordinary scenarios and reserve References for CI Run and TMS. Identity, parameters, hierarchy and reporting status are unchanged.
+- SDK 1.3.x is end of life. The `maintenance/1.x` branch and old GitHub releases are retained for reference, without ongoing SDK updates, CI validation or new 1.x releases.
+- SDK requirements remain Ruby >= 3.3 and Cucumber >= 12.0.1, < 13. The independently versioned Helm Chart remains 1.3.1 for ReportPortal 26.0.7.
+
 ## 2.0.4 - 2026-12-01
 
 - Preserve indentation, tabs and internal blank lines in ordinary AppLog messages. Convert CRLF and CR to LF and trim trailing whitespace. Each terminal record has one timestamp and severity header.

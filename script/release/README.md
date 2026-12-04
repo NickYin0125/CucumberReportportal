@@ -1,58 +1,21 @@
 # GitHub Release Operations
 
-On this updated source line, stable tags invoke `Tag Release`: verify fixed release-line ancestry, run
-both complete offline validation matrices, build gem/Chart/checksums/provenance
-and publish through a draft.
-Only the publish job has contents-write permission. No RubyGems push is performed.
+Stable SDK 2.x tags invoke Tag Release: verify fixed release-line ancestry,
+run the complete Ruby 3.3/3.4 validation matrix, and publish the verified gem,
+chart, checksums and provenance through a draft. Only the publish job has
+contents-write permission. There is no RubyGems push.
+Require final CI before merging and tagging. Keep each release's independent acceptance
+evidence tied to its tested commit.
 
-**SDK 2.0.2 promotion:** the owner authorized release after independent acceptance
-on 2026-11-02. Contract, browser and performance reviewers accepted runtime
-`8f44c105`; bind release-metadata edits to those unchanged runtime bytes and wait
-for final CI before merging and tagging. The tag workflow must then pass its own
-validation and publication checks. Do not move existing tags, publish to
-RubyGems, change 1.x or upgrade the deployment as part of this operation.
+## Release lines
 
-The previously published SDK 2.0.0 has its own
-[independent acceptance](../../docs/reviews/2026-10-31-cucumber-12-independent-acceptance.md).
-That historical approval does not authorize a Ledger candidate release.
-
-## Fixed release lines
-
-| Stable tag | Approved remote ancestry | Version contract |
-| --- | --- | --- |
-| `v1.0.0` through `v1.3.1` | `origin/maintenance/1.x` | Retained historical bundle format: Gem and Chart match the tag |
-| `v1.3.2` and later 1.x | `origin/maintenance/1.x` | Gem matches the tag; Chart has its independently committed version |
-| `v2.x.y` | `origin/main` or exactly `origin/codex/cucumber-12` | Gem matches the tag; packaged Chart matches its independently committed `Chart.yaml` version |
-
-### Frozen maintenance publication boundary
-
-The immutable v1.3.1 CI baseline retains its **historical main-only release
-workflow/tooling**. It is not the current maintenance-head claim: SDK 1.3.2 was
-released separately with independent SDK/Chart identities. Updating files on
-the 2.x branch never updates the workflow executed by a tag on that separate
-source line. Legacy compatibility jobs here validate v1.3.1, not a new 1.x patch.
-
-Before a new maintenance release, obtain explicit approval for any necessary
-workflow/tooling backport and QA-owned test harness changes, then validate the
-actual maintenance head on Ruby 3.1+ / Cucumber 9 and 10. Do not use
-only the frozen baseline's results as evidence for a new patch. Preserve the
-legacy gemspec/lock/dependency contract, historical package formats, historic tags
-and server/chart contents; do not backport SDK 2.x runtime/dependency changes.
-Publishing that maintenance ref/tag remains a separate authorized operation.
-
-The historical migration task did not backport or publish maintenance changes.
-Ledger development uses separate feature branches; their C8 commits/pushes do not
-authorize promotion into release ancestry, a tag, a merge or publication.
-The policy below describes the updated tooling's capabilities **once present on
-the relevant release source**, not a claim that the frozen branch already has it.
-
-The sole main-ancestry fallback for 1.x is already-published `v1.3.1` at commit
-`4ca2f770e0a84e83688f165ba04b4db8ef855cf9`. It permits verification/recovery before
-the frozen maintenance branch is published, not new maintenance releases from
-main. Other tags or SHAs cannot use this exception. Other major release lines,
-prereleases, moved tags, dirty/untracked source and caller-selected release refs
-fail closed. `RELEASE_SOURCE_ROOT` selects the source directory during recovery;
-it does not change these ancestry rules.
+- **Active:** `v2.x.y` must be on `origin/codex/cucumber-12` or approved
+  `origin/main` ancestry. The SDK matches the tag; the chart matches its
+  independently committed `Chart.yaml` version.
+- **End of life:** SDK 1.3.x and `maintenance/1.x` are archived. No new
+  1.x tags, releases or scheduled CI are maintained. The historical bundle
+  identity and verification rules remain for existing archives; they do not
+  authorize new 1.x publication. Keep existing tags and assets intact.
 
 For SDK 2.0.2 the expected packages are
 `reportportal-cucumber-ruby-2.0.2.gem` and
@@ -73,15 +36,11 @@ Released as a patch at the owner's request; the two opt-in switches are additive
 
 ## Validation and candidate packaging
 
-`validate.yml` tests the current locked source on Ruby 3.3/3.4, and the real
-immutable v1.3.1 checkout on Ruby 3.1/3.3 with Cucumber 9/10. Only development
-Gemfile/lock selection changes among baseline tracked files. A separate,
-QA-authored SHA-guarded driver retains all seven native fault cases while
-comparing provenance with the actual selected runtime instead of four historic
-`10.2.0` literals; the original baseline spec is not edited. Production hashes
-and the original/driver files are audited and retained explicitly. The `gate` job requires every
-cell; tag-only `bundle` runs after that gate and preserves one immutable artifact
-ID. Helm lint/template/dependency checks never deploy anything.
+`validate.yml` tests the current locked source on Ruby 3.3 and 3.4. The
+`gate` job requires both supported cells; the tag-only `bundle` job runs after
+that gate and preserves one immutable artifact ID. Helm validation never
+deploys anything. The formerly scheduled v1.3.1 matrix is historical.
+
 
 ### 2.x release dependency isolation
 
@@ -90,7 +49,7 @@ The tag-only `bundle` job installs its locked dependencies under
 `$RUNNER_TEMP/release-bundle-config`. It deliberately disables `setup-ruby`'s
 `bundler-cache` in that job: cache mode sets a local `vendor/bundle` path inside
 the checkout, overriding an environment-only path change. The current test
-matrix keeps its cache; the immutable legacy job and drivers are unchanged.
+matrix keeps its cache. Historical legacy test drivers are no longer scheduled.
 `BUNDLE_FROZEN=true` and the explicit source Gemfile remain mandatory. No ignore
 rule, clean-source check, tag/ancestry check or artifact verification is relaxed.
 

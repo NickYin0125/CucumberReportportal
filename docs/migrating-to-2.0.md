@@ -1,5 +1,10 @@
 # Migrating to SDK 2.0 and Cucumber 12
 
+> **Support status:** SDK 1.3.x is end of life. Its historical GitHub releases remain
+> downloadable, but there are no further fixes, CI runs or new releases for
+> `maintenance/1.x`. Use the [supported SDK 2.x release](https://github.com/NickYin0125/CucumberReportportal/releases/latest)
+> for new work. The version-specific migration evidence below is historical.
+
 **Distribution:** SDK 2.0.2 uses the
 [GitHub release archive](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.2),
 not an assumed RubyGems.org publication. SDK 2.0.1 and the separate SDK 1.3.2

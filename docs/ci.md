@@ -4,7 +4,7 @@ Keep the same World/logger setup and formatter command used locally. Start with
 one Launch per CI job; add shared parallel reporting only when the coordinator
 can own its complete lifecycle.
 
-This example consumes SDK **2.0.4**, requiring Ruby
+This example consumes SDK **2.0.5**, requiring Ruby
 `>=3.3` and Cucumber `>=12.0.1, ~>12.0`. See the
 [migration guide](migrating-to-2.0.md) before upgrading a 1.x project.
 
@@ -17,7 +17,7 @@ It runs from the checked-out **automation project root**. Inject `RP_API_KEY` as
 masked CI secret; set your RP endpoint/project to real values. Supply a verified
 release archive through your CI artifact/mirror process and set
 `SDK_GEM_ARCHIVE` to its absolute local path. Obtain the archive and checksums from
-the [GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.4);
+the [GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.5);
 RubyGems.org publication is not assumed.
 
 Add to **`.gitlab-ci.yml`**:
@@ -37,8 +37,8 @@ cucumber:
     NO_COLOR: "1"
   before_script:
     - mkdir -p vendor/cache artifacts
-    - cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.4.gem
-    - gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.4.gem --no-document
+    - cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.5.gem
+    - gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.5.gem --no-document
     - bundle install
   script:
     - >-
@@ -180,34 +180,15 @@ describes native hook ordering and the corresponding design contracts.
 
 ## SDK development and release CI
 
-The repository's [GitHub CI workflow](https://github.com/NickYin0125/CucumberReportportal/blob/main/.github/workflows/ci.yml)
-and [shared validation workflow](https://github.com/NickYin0125/CucumberReportportal/blob/main/.github/workflows/validate.yml)
-are **source-checkout developer workflows**. They render/lint the companion Helm
-profiles, run the offline RSpec suite (including installed-gem packaging checks),
-and execute the default Cucumber suite on current-source Ruby 3.3/3.4. Separate
-Ruby 3.1/3.3 x Cucumber 9/10 jobs check out actual immutable released v1.3.1
-source, not a forced legacy dependency in the SDK 2.x bundle. These jobs
-retain all behavioral cases; their explicit SHA-guarded test-only driver replaces
-four historical `10.2.0` literals with assertions against the selected actual
-Cucumber version, without changing baseline production/spec files. See the
-[normalization and production hash audit](cucumber-12-release-readiness.md#explicit-legacy-test-only-normalization).
-The full matrix must pass before the release bundle is built. Browser/live RP/duration checks are
-separate opt-ins; a green offline run does not claim those were performed.
+The repository's [GitHub CI workflow](https://github.com/NickYin0125/CucumberReportportal/blob/codex/cucumber-12/.github/workflows/ci.yml) validates the supported SDK on Ruby 3.3 and 3.4. It renders and lints the companion Helm profiles, runs the full offline RSpec suite, and runs the default Cucumber suite. Browser, live ReportPortal and duration checks are separate opt-ins.
 
-Stable 1.x tags require maintenance ancestry; historical bundles through 1.3.1
-retain matching gem/Chart versions. SDK 1.3.2+ permits independent chart versions;
-2.x tags require main or the explicitly named Cucumber-12 release branch and
-verify the independent chart version from `Chart.yaml`. The exact immutable
-published v1.3.1 commit is the only historical 1.x main exception. Tags still
-package a verified gem, chart, checksums and provenance. SDK 2.0.4 leaves Helm
-1.3.1 / ReportPortal 26.0.7 unchanged and is not currently published.
-They do not publish to RubyGems.org or deploy a Kubernetes stack. See the
-[source-checkout release operator guide](https://github.com/NickYin0125/CucumberReportportal/blob/main/script/release/README.md) and
-[changelog](../CHANGELOG.md) for maintainers. Planned versus actually observed
-checks are recorded separately in [release readiness](cucumber-12-release-readiness.md).
+The release bundle requires both supported Ruby matrix cells to pass. The tag
+workflow accepts 2.x tags on the approved release line, with independent SDK and
+chart version checks. It publishes the gem, chart, checksums and provenance to
+GitHub, not to RubyGems.org, and does not deploy Kubernetes. SDK 2.0.5 retains
+Helm 1.3.1 and ReportPortal 26.0.7.
 
-The frozen maintenance branch still has its historical main-only publisher.
-Before any new 1.x publication, separately approve/backport the updated release
-workflow/tooling and required test harness, then validate the actual maintenance
-head. Testing immutable v1.3.1 from this 2.x workflow does not complete that step.
-See the [maintenance publication boundary](cucumber-12-release-readiness.md#frozen-maintenance-publication-boundary).
+SDK 1.3.x is end of life. The legacy Ruby/Cucumber 9/10 matrix is no longer
+scheduled, and the archived `maintenance/1.x` branch receives no further CI or
+release maintenance. Historical tags, assets and verification evidence remain
+available. See the [release operations guide](https://github.com/NickYin0125/CucumberReportportal/blob/codex/cucumber-12/script/release/README.md).
