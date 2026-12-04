@@ -21,7 +21,7 @@ RSpec.describe "Ledger client Markdown escaping" do
     metadata = { description: "User **Markdown** <tag>", examples_name: "<other>", example_row_line: 12,
                  parameters: { "<key>" => "<value>\nnext" } }
     expect(formatter.send(:extract_scenario_description, feature_uri: "a.feature", scenario_line: 1, metadata: metadata))
-      .to eq("User **Markdown** <tag>\n\nExamples: &lt;other&gt; \u00b7 line 12\n\n| &lt;key&gt; |\n| --- |\n| &lt;value&gt;<br>next |")
+      .to eq("User **Markdown** <tag>\n\n**Examples: &lt;other&gt; \u00b7 line 12**\n\n| &lt;key&gt; |\n| --- |\n| &lt;value&gt;<br>next |")
     expect(metadata[:parameters]).to eq("<key>" => "<value>\nnext")
   end
 

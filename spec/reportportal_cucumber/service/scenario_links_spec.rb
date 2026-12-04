@@ -50,6 +50,16 @@ RSpec.describe ReportportalCucumber::Service::ScenarioLinks do
     expect(result.links.first[:url]).to include("features/caf%C3%A9/file.feature")
   end
 
+  it "handles a canonical Cucumber working directory under a configured root alias" do
+    Dir.mktmpdir do |directory|
+      target = File.realpath(directory)
+      root_alias = File.join(directory, "checkout-alias")
+      File.symlink(target, root_alias)
+      result = build(source_root: root_alias, feature_uri: File.join(target, "features/sample.feature"))
+      expect(result.links.first[:url]).to end_with("features/sample.feature#L12")
+    end
+  end
+
   it "uses the scenario line if the example row line is invalid" do
     expect(build(example_row_line: nil).links.first[:url]).to end_with("#L12")
     expect(build(example_row_line: 0).links).to eq([])

@@ -410,6 +410,39 @@ values. See [link usage](../examples/m3c_links/README.md),
 [configuration](configuration.md#scenario-identity-and-business-metadata), and the
 [links contract](design/reporting-experience-m3c-links-implementation.md).
 
+### Locate and rerun one Scenario
+
+Enable **Source** to jump from a failed Scenario to the exact revision and
+line. Enable **Run locally** separately to show a copyable POSIX shell command.
+For GitLab CI, replace the example host and repository with your own:
+
+```bash
+export RP_SCENARIO_LINKS_ENABLED=true
+export RP_SCENARIO_RERUN_COMMAND_ENABLED=true
+export RP_SOURCE_URL_TEMPLATE='https://gitlab.example.test/group/project/-/blob/{commit}/{path}#L{line}'
+export RP_SOURCE_COMMIT="${CI_COMMIT_SHA:-$(git rev-parse HEAD)}"
+export RP_SOURCE_ROOT="${CI_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
+```
+
+In ReportPortal, open the Scenario description, follow **Source** to confirm
+the revision, then copy the command next to **Run locally**, for example,
+`bundle exec cucumber 'features/clearing/payment flow.feature:169'`.
+Run it from the configured repository root on the same commit as the original
+execution, or use Source to confirm the selected line is unchanged. Add your
+project's usual options as needed, for example
+`bundle exec cucumber -p smoke 'features/clearing/payment flow.feature:169'`.
+Keep the quoted selector intact. Supply the right business date, environment,
+profile, and credentials through your project's usual local configuration.
+The SDK never runs the displayed command.
+
+A plain Scenario selects its declaration line. A Scenario Outline or Scenario
+Template selects one **Examples data row**, not the declaration line that can
+select the entire group. The Examples heading shows the block name and line
+before the parameter summary or table. No command is shown if the SDK cannot
+identify a precise selector or safely display it. A missing commit suppresses
+Source but does not suppress a valid local command; CI Run and TMS keep their
+existing settings. Existing Launch descriptions are not retroactively updated.
+
 ## Video and external storage
 
 Recording/finalization, console collection, conversion, privacy, and retention

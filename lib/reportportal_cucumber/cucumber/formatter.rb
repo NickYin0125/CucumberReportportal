@@ -12,6 +12,7 @@ require_relative "../service/evidence_presenter"
 require_relative "../service/scenario_identity"
 require_relative "../service/scenario_attributes"
 require_relative "../service/scenario_links"
+require_relative "../service/scenario_rerun_command"
 
 module ReportportalCucumber
   module Cucumber
@@ -1650,7 +1651,7 @@ module ReportportalCucumber
 
         result = Service::ScenarioLinks.build(
           description: description,
-          feature_uri: expanded_scenario_link_feature_uri(feature_uri),
+          feature_uri: expanded_scenario_source_uri(feature_uri),
           scenario_line: scenario_line,
           example_row_line: source&.fetch(:example_row_line, nil),
           explicit_id: explicit_id,
@@ -1689,7 +1690,7 @@ module ReportportalCucumber
 
       # @param feature_uri [Object]
       # @return [Object]
-      def expanded_scenario_link_feature_uri(feature_uri)
+      def expanded_scenario_source_uri(feature_uri)
         return feature_uri unless feature_uri.is_a?(String)
         return feature_uri unless [Encoding::UTF_8, Encoding::US_ASCII].include?(feature_uri.encoding)
         return feature_uri unless feature_uri.valid_encoding?
@@ -1783,15 +1784,22 @@ module ReportportalCucumber
       # @param scenario_line [Integer]
       # @return [String, nil]
       def extract_scenario_description(feature_uri:, scenario_line:, metadata: nil)
+        command = if optional_config_value(:scenario_rerun_command_enabled?)
+                    Service::ScenarioRerunCommand.build(
+                      feature_uri: expanded_scenario_source_uri(feature_uri),
+                      source_root: optional_config_value(:source_root),
+                      source: metadata
+                    )
+                  end
         metadata ||= @ast_metadata.scenario(uri: feature_uri, location_line: scenario_line)
         return unless metadata
 
         Presentation::Fallback.render(fallback: -> { scenario_description(metadata, presentation: false) }) do
-          scenario_description(metadata, presentation: true)
+          scenario_description(metadata, presentation: true, command: command)
         end
       end
 
-      def scenario_description(metadata, presentation:)
+      def scenario_description(metadata, presentation:, command: nil)
         parts = []
         parts << metadata[:description]
         if metadata[:rule_name]
@@ -1801,7 +1809,7 @@ module ReportportalCucumber
         end
         if metadata[:examples_name] || metadata[:example_row_line]
           if presentation
-            parts << outline_row_description(metadata)
+            parts.concat(outline_row_description(metadata, command))
           else
             name = metadata[:examples_name]
             parts << "Examples: #{name}" if name
@@ -1809,12 +1817,14 @@ module ReportportalCucumber
             parameters = metadata[:parameters]
             parts << parameter_description_table(parameters, presentation: false) if parameters
           end
+        else
+          parts << command
         end
         parts.compact.reject { |part| part.to_s.empty? }.join("\n\n").then { |value| value.empty? ? nil : value }
       end
 
       # Display-only; source parameter order and identity values remain untouched.
-      def outline_row_description(metadata)
+      def outline_row_description(metadata, command)
         name = metadata[:examples_name]
         label = name.to_s.empty? ? "Examples" : "Examples: #{Presentation::MarkdownText.inline(name)}"
         line = metadata[:example_row_line]
@@ -1824,14 +1834,14 @@ module ReportportalCucumber
           text = value.to_s
           text.bytesize <= 160 && text.length <= 40 && !text.match?(/[\r\n]/)
         end
-        if short
-          pairs = parameters.map do |key, value|
-            "#{Presentation::MarkdownText.code(key)} = #{Presentation::MarkdownText.code(value)}"
-          end
-          (pairs + ["_#{label}_"]).join(" \u00b7 ")
-        else
-          [label, parameter_description_table(parameters)].join("\n\n")
-        end
+        summary = if short
+                    parameters.map do |key, value|
+                      "#{Presentation::MarkdownText.code(key)} = #{Presentation::MarkdownText.code(value)}"
+                    end.join(" \u00b7 ")
+                  else
+                    parameter_description_table(parameters)
+                  end
+        ["**#{label}**", command, summary]
       end
 
       # @param event [Object]

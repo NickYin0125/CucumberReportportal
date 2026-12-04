@@ -72,7 +72,7 @@ module ReportportalCucumber
         return nil unless valid_template?(template, SOURCE_TOKENS, required: SOURCE_TOKENS)
         return nil if template_authority_has_placeholder?(template)
 
-        path = source_path(feature_uri, root)
+        path = relative_source_path(feature_uri, root)
         return nil unless path
 
         rendered = substitute(template, "commit" => commit, "path" => encode_path(path), "line" => line.to_s)
@@ -112,7 +112,12 @@ module ReportportalCucumber
       end
       private_class_method :template_authority_has_placeholder?
 
-      def source_path(feature_uri, root)
+      # Resolves an expanded source file within the configured root. A relative
+      # input is already root-relative; callers with a runtime URI expand it first.
+      # @param feature_uri [String]
+      # @param root [String]
+      # @return [String, nil] Unencoded repository-relative path.
+      def relative_source_path(feature_uri, root)
         return nil unless feature_uri.is_a?(String) && root.is_a?(String)
         return nil unless valid_text?(feature_uri) && valid_text?(root)
         return nil if feature_uri.bytesize > MAX_PATH_BYTES || root.bytesize > MAX_PATH_BYTES
@@ -125,6 +130,11 @@ module ReportportalCucumber
         if feature_uri.start_with?("/")
           candidate = Pathname.new(File.expand_path(feature_uri))
           relative = candidate.relative_path_from(root_path).to_s
+          # A runtime CWD can be canonical while the configured root uses an
+          # alias (e.g. /var vs /private/var on macOS). Preserve the file spelling.
+          if relative == ".." || relative.start_with?("../")
+            relative = candidate.relative_path_from(root_path.realpath).to_s
+          end
           return nil if relative == ".." || relative.start_with?("../")
           relative
         else
@@ -138,11 +148,9 @@ module ReportportalCucumber
 
           path
         end
-      rescue ArgumentError, EncodingError
+      rescue ArgumentError, EncodingError, SystemCallError
         nil
       end
-      private_class_method :source_path
-
       def valid_line(value)
         value if value.is_a?(Integer) && value.positive?
       end
