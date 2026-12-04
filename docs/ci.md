@@ -191,4 +191,4 @@ Helm 1.3.1 and ReportPortal 26.0.7.
 SDK 1.3.x is end of life. The legacy Ruby/Cucumber 9/10 matrix is no longer
 scheduled, and the archived `maintenance/1.x` branch receives no further CI or
 release maintenance. Historical tags, assets and verification evidence remain
-available. See the [release operations guide](../script/release/README.md).
+available. See the [release operations guide](https://github.com/NickYin0125/CucumberReportportal/blob/codex/cucumber-12/script/release/README.md).

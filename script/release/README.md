@@ -4,6 +4,8 @@ Stable SDK 2.x tags invoke Tag Release: verify fixed release-line ancestry,
 run the complete Ruby 3.3/3.4 validation matrix, and publish the verified gem,
 chart, checksums and provenance through a draft. Only the publish job has
 contents-write permission. There is no RubyGems push.
+Require final CI before merging and tagging. Keep each release's independent acceptance
+evidence tied to its tested commit.
 
 ## Release lines
 
