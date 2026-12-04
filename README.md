@@ -1,5 +1,12 @@
 # reportportal-cucumber-ruby
 
+> **End of life: SDK 1.3.x (December 4, 2026).** This branch is an archive.
+> It no longer receives fixes, CI validation or new releases. Existing
+> [GitHub releases and assets](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v1.3.3)
+> remain available for reproducibility. For supported development, use
+> [SDK 2.x](https://github.com/NickYin0125/CucumberReportportal/tree/codex/cucumber-12)
+> with Ruby 3.3+ and Cucumber 12.
+
 Report Ruby Cucumber tests to ReportPortal, with readable Feature/Scenario/Step
 structure, API request/response diagnostics, and screenshots owned by your tests.
 Use the same `AppLog` calls for the terminal, native Cucumber HTML/messages, and
