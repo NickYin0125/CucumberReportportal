@@ -64,7 +64,8 @@ RSpec.describe "Native Cucumber Ledger channel separation" do
             details: { count: 1.0 }, artifacts: [{ name: "evidence.txt", mime: "text/plain", bytes: "evidence\n" * 25 }])
         end
         Then("the original business error remains") do
-          raise "BUSINESS_ERROR_UNCHANGED"
+          raise "BUSINESS_ERROR_UNCHANGED #{'context ' * 30}Switch to browser login.\n\n" \
+                "Check the <profile> & account."
         end
       RUBY
       File.write(runner, <<~RUBY)
@@ -115,6 +116,17 @@ RSpec.describe "Native Cucumber Ledger channel separation" do
           "Before hook \u00b7 Open browser", "After hook \u00b7 Close browser", "AfterStep hook \u00b7 Check browser")
         expect(result["logs"].length).to eq(14)
         expect(result["logs"].to_json).not_to include("SECRET123")
+        failure_logs = result["logs"].select { |log| log.fetch("message").include?("BUSINESS_ERROR_UNCHANGED") }
+        expect(failure_logs.length).to eq(1)
+        step = result["items"].find { |item| item.fetch("name").include?("the original business error remains") }
+        expect(failure_logs.first).to include("level" => "error", "itemUuid" => step.fetch("uuid"))
+        message = failure_logs.first.fetch("message")
+        expect(message).to start_with("## \u2717 RuntimeError\n\n<p>BUSINESS_ERROR_UNCHANGED ")
+        expect(message).to include("Switch to browser login.<br><br>Check the &lt;profile&gt; &amp; account.</p>")
+        expect(message.index("</p>")).to be < message.index("Full backtrace")
+        native_step = result["native"].filter_map { |entry| entry.dig("testStepFinished", "testStepResult") }
+          .find { |entry| entry.fetch("status") == "FAILED" }
+        expect(native_step.fetch("message")).to include("Switch to browser login.\n\nCheck the <profile> & account.")
         [mode, result]
       end
       plain, rich = results.values_at("plain", "rich")

@@ -8,7 +8,7 @@ require_relative "../automation/evidence_redactor"
 
 module ReportportalCucumber
   module Presentation
-    # A short project-first view followed by the complete original failure evidence.
+    # The exception and its redacted message, followed by source locations and frames.
     class FailureCard
       TITLE_LIMIT = 200
       PROJECT_LIMIT = 8
@@ -37,18 +37,11 @@ module ReportportalCucumber
         private
 
         def render(error, message, backtrace, cwd)
-          withheld = message == Automation::EvidenceRedactor::OMITTED
-          message = "" if withheld
-          message_lines = message.lines(chomp: true)
-          first = message_lines.index { |line| !line.strip.empty? }
-          headline = first ? message_lines[first] : ""
-          continuation = first ? message_lines[(first + 1)..].join("\n") : ""
           klass = error.is_a?(Exception) ? error.class.name.to_s : ""
-          title_text = [klass, headline].reject(&:empty?).join(": ")
-          return "Step failed" if title_text.empty? && backtrace.empty?
+          return "Step failed" if klass.empty? && message.empty? && backtrace.empty?
 
-          sections = [title(title_text.empty? ? "Step failed" : title_text)]
-          sections << "Message withheld: unsafe or ambiguous input" if withheld
+          sections = [title(klass.empty? ? "Step failed" : klass)]
+          sections << message_body(message) unless message.empty?
           frames = backtrace.lines(chomp: true).map { |line| frame(line, cwd) }
           feature = frames.find { |entry| entry[:feature] }
           projects = frames.select { |entry| entry[:kind] == :project && !entry[:feature] }
@@ -57,9 +50,8 @@ module ReportportalCucumber
           shown << feature if feature && !shown.include?(feature)
           meta = [feature, projects.first].compact.map { |entry| MarkdownText.code(entry[:location]) }.join(" \u2192 ")
           sections << meta unless meta.empty?
-          sections << fenced(continuation) unless continuation.empty?
           unless shown.empty?
-            sections << "_Project frames_" unless continuation.empty?
+            sections << "_Project frames_" unless projects.empty?
             width = shown.map { |entry| entry[:location].length }.max + 2
             aligned = shown.map do |entry|
               entry[:method].empty? ? entry[:location] : entry[:location].ljust(width) + entry[:method]
@@ -72,6 +64,17 @@ module ReportportalCucumber
             sections << fenced(backtrace)
           end
           sections.join("\n\n")
+        end
+
+        def message_body(message)
+          return "Message withheld: unsafe or ambiguous input" if message == Automation::EvidenceRedactor::OMITTED
+
+          # ReportPortal's Markdown renderer still parses inline markup inside HTML paragraphs.
+          escaped = MarkdownText.html(message, limit: BYTE_LIMIT)
+          escaped = escaped.gsub(/[\\`*~]/) { |char| "&##{char.ord};" }
+          escaped = escaped.gsub(/\[|(?<![[:alnum:]])_|_(?![[:alnum:]])/) { |char| "\\#{char}" }
+          escaped = escaped.gsub(%r{https?://|www\.}i) { |prefix| prefix.gsub(/[:.]/) { |char| "&##{char.ord};" } }
+          "<p>#{escaped.gsub(/\r\n|\r|\n/, '<br>')}</p>"
         end
 
         def title(value)

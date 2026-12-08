@@ -25,7 +25,7 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
     formatter.send(:emit_error_log, item_uuid: "after-hook", error: error, timestamp: timestamp)
     expect(buffer).to have_received(:emit_log).once.with(
       item_uuid: "after-hook", launch_uuid: "launch-1", level: :error, timestamp: timestamp,
-      message: start_with("## \u2717 RuntimeError: api\\_key=\\[REDACTED\\] failure")
+      message: start_with("## \u2717 RuntimeError\n\n<p>api_key=\\[REDACTED] failure</p>")
     )
     expect(error.message).to eq(original_message)
     expect(error.backtrace).to eq(original_backtrace)
@@ -58,7 +58,7 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
       expect(redactor).to receive(:redact_text).with(error.message).once.and_call_original
       expect(redactor).to receive(:redact_text).with(error.backtrace.join("\n")).once.and_call_original
       formatter.send(:emit_error_log, item_uuid: "step-1", error: error, timestamp: timestamp)
-      expect(buffer).to have_received(:emit_log).with(hash_including(message: start_with("## \u2717 RuntimeError:")))
+      expect(buffer).to have_received(:emit_log).with(hash_including(message: start_with("## \u2717 RuntimeError\n\n")))
     end
   end
 
@@ -93,8 +93,8 @@ RSpec.describe ReportportalCucumber::Cucumber::Formatter do
             expect(body.lines[2].chomp).to eq("Message withheld: unsafe or ambiguous input")
             expect(body.lines.first).to include(failure.class.name)
           else
-            escaped = ReportportalCucumber::Presentation::MarkdownText.inline(failure.message)
-            expect(body.lines.first).to include(escaped)
+            escaped = failure.message.gsub("\\") { "&#92;" }
+            expect(body).to start_with("## \u2717 #{failure.class.name}\n\n<p>#{escaped}</p>")
             expect(body).not_to include("Message withheld:")
           end
         end

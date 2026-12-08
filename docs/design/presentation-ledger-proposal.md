@@ -129,16 +129,20 @@ not change item names or user-authored log messages.
 
 Each proposal below lists the problem, the exact output, the rules, and the code to change. Paths are identical on both lines unless noted.
 
-### P1 · Failure card with project frames first
+### P1 · Failure card with the diagnostic message first
 
 **Problem.** In Launch 76, the only ERROR log is 10,086 characters over 63 lines. It has no exception class, 56 cucumber / cucumber-core frames, absolute `/Users/…` paths and per-run folders, so the same failure never produces the same text twice.
 
 **Output (Launch 76 fixture):**
 
 ````markdown
-## ✗ RuntimeError: INDEPENDENT\_FULL\_BACKTRACE
+## ✗ RuntimeError
+
+<p>INDEPENDENT_FULL_BACKTRACE</p>
 
 `features/audit.feature:5` → `runtime-support.rb:65`
+
+_Project frames_
 
 ```text
 runtime-support.rb:65     IndependentCucumber12.inner_failure
@@ -157,8 +161,8 @@ _Full backtrace · 62 frames · 56 framework and 2 runner frames not shown above
 
 **Rules**
 
-- **Title.** `## ✗ <Class>: <first non-empty message line>`, run through `inline`, at most 200 characters (end with `…` when cut). If the error isn't an `Exception` (the `extract_error` struct fallback), use `## ✗ <message>`. If the message is empty, use `## ✗ <Class>`.
-- **Message continuation.** Any further message lines go into a `text` fence directly under the meta line. When this block exists, caption the frames block `_Project frames_`.
+- **Title.** `## ✗ <Class>` uses the escaped exception name and the existing 200-character title limit. Use `## ✗ Step failed` when the failure has no named exception class.
+- **Message.** Place the complete redacted message before source locations and frames. Escape it as literal text in a wrapping paragraph and preserve line breaks with SDK-generated `<br>` tags. Caption the excerpt `_Project frames_` when project frames are present.
 - **Frame classes.**
     - *Framework:* the path contains `/gems/`, or starts with `RbConfig::CONFIG["rubylibdir"]`.
     - *Runner:* the line starts with `-e:` or `<internal:`.

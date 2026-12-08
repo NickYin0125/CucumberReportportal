@@ -200,13 +200,13 @@ Each criterion gives its method (**U** unit/spec, **C** contract comparison thro
 | ID | Level | Requirement | Method · evidence |
 | --- | --- | --- | --- |
 | P1.1 | MUST | F04's ERROR message equals the proposal's P1 golden. Its tail lines are byte-identical to lines 2–63 of the baseline message | **L** · diff |
-| P1.2 | MUST | Titles follow the rules: F16c `## ✗ <message>`; F16d `## ✗ RuntimeError`; F16e cut to 200 characters ending in `…`; F14 markup escaped by `inline` | **L** |
+| P1.2 | MUST | F16c uses `## ✗ Step failed`, F16d uses `## ✗ RuntimeError`, and F16e keeps the complete redacted first line in the message body. The 200-character cap applies to the title | **L** |
 | P1.3 | MUST | The tail caption's counts equal the real number of framework, runner and total frames | **L** · count lines in the tail |
 | P1.4 | MUST | At most 8 project frames, then the feature frame. F16b shows the first 3 framework frames instead | **L** |
-| P1.5 | MUST | F16a puts message lines 2–3 in a `text` fence under the meta line, and the frames block is captioned `_Project frames_`. The caption is absent when there is no continuation | **L** |
-| P1.6 | MUST | The F14 exception messages render literally: the rendered title contains `x<script>alert(1)</script>` as text, and the DOM has no `<script>` or `<b>` element from it | **D** |
+| P1.5 | MUST | F16a shows the full message, including line breaks and blank lines, before the source and stack. The excerpt uses the `_Project frames_` caption when it contains project frames | **L** |
+| P1.6 | MUST | The F14 exception messages render literally: the body contains `x<script>alert(1)</script>` as text, and the DOM has no `<script>` or `<b>` element from it | **D** |
 | P1.7 | MUST | On 1.3.2, F16f's message is redacted (G8). On 2.0.1, redaction is unchanged | **L** |
-| P1.8 | MUST | Rendered (screenshot S01): the title and meta line show above RP's fold without expanding | **V** |
+| P1.8 | MUST | The title and message precede source locations. A wrapped message can be read in full by expanding the log when needed | **V** |
 | P1.9 | MUST | The Stack trace tab shows the card's title first (S02) | **V** |
 | P1.10 | SHOULD | Two separate runs of F04 produce identical message text up to the tail caption | **L** |
 
