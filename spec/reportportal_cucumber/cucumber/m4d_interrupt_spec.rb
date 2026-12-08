@@ -190,7 +190,7 @@ RSpec.describe "M4-D native Cucumber interruption" do
     expect(diagnostic.fetch("entries").length).to eq(1)
     expect(diagnostic.fetch("entries").first).to include("itemUuid" => action_uuid, "level" => "error")
     message = diagnostic.fetch("entries").first.fetch("message")
-    expect(message).to include("exit\n")
+    expect(message).to start_with("## \u2717 SystemExit\n\n<p>exit</p>\n\n")
     # Ruby 3.3 uses unqualified labels; Ruby 3.4 includes the receiver in backtrace frames.
     expect(message).to match(%r{cucumber/cli/main\.rb:\d+:in [`'](?:Kernel\.)?exit['`]})
     expect(message).to match(%r{cucumber/cli/main\.rb:\d+:in [`'](?:block in )?(?:Cucumber::Cli::Main#)?trap_interrupt['`]})
