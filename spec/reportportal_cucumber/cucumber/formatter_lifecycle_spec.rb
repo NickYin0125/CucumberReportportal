@@ -386,8 +386,8 @@ RSpec.describe "production formatter lifecycle" do
     expect(result.fetch("hook_diagnostic")).to include("ORIGINAL_AFTER_ALL")
     expect(result.fetch("launches")).to all(include("status" => "FAILED"))
     expect(result.fetch("receipts")).to all(include("complete" => true))
-    title = "## \u2717 RuntimeError: ORIGINAL\\_AFTER\\_ALL password=\\[REDACTED\\]"
-    error_log = result.fetch("logs").find { |log| log.fetch("message").lines.first&.chomp == title }
+    card_start = "## \u2717 RuntimeError\n\n<p>ORIGINAL_AFTER_ALL password=\\[REDACTED]</p>"
+    error_log = result.fetch("logs").find { |log| log.fetch("message").start_with?(card_start) }
     expect(error_log).to include("level" => "error")
     expect(error_log["itemUuid"]).to be_nil
     expect(error_log.fetch("message")).not_to include("synthetic-private-value")
@@ -486,8 +486,8 @@ RSpec.describe "production formatter lifecycle" do
     expect(result.fetch("requests").select { |request| request.fetch("path").include?("/launch") }).to be_empty
     expect(result.fetch("launches")).to contain_exactly(include("uuid" => uuid, "status" => "IN_PROGRESS"))
     expect(result.fetch("receipts")).to all(include("complete" => true))
-    title = "## \u2717 RuntimeError: ORIGINAL\\_AFTER\\_ALL password=\\[REDACTED\\]"
-    error_log = result.fetch("logs").find { |log| log.fetch("message").lines.first&.chomp == title }
+    card_start = "## \u2717 RuntimeError\n\n<p>ORIGINAL_AFTER_ALL password=\\[REDACTED]</p>"
+    error_log = result.fetch("logs").find { |log| log.fetch("message").start_with?(card_start) }
     expect(error_log).to include("launchUuid" => uuid, "level" => "error")
     expect(error_log["itemUuid"]).to be_nil
   end

@@ -26,8 +26,10 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
   end
 
   it "renders the project-first card and preserves all 62 original tail lines exactly" do
-    expected = "## \u2717 RuntimeError: INDEPENDENT\\_FULL\\_BACKTRACE\n\n" \
+    expected = "## \u2717 RuntimeError\n\n" \
+               "<p>INDEPENDENT_FULL_BACKTRACE</p>\n\n" \
                "`features/audit.feature:5` \u2192 `runtime-support.rb:65`\n\n" \
+               "_Project frames_\n\n" \
                "```text\n" \
                "runtime-support.rb:65     IndependentCucumber12.inner_failure\n" \
                "runtime-support.rb:59     IndependentCucumber12.deep_failure\n" \
@@ -40,11 +42,15 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
     expect(backtrace.lines.length).to eq(62)
   end
 
-  it "puts continuation lines after meta and labels the project block only for a continuation" do
-    result = card(message: "\n\nfirst\nsecond <raw>\nthird & raw", backtrace: project_frames.join("\n"))
-    expect(result).to start_with("## \u2717 RuntimeError: first\n\n`features/audit.feature:5` \u2192 `runtime-support.rb:65`")
-    expect(result).to include("```text\nsecond <raw>\nthird & raw\n```\n\n_Project frames_\n\n```text")
-    expect(card).not_to include("_Project frames_")
+  it "keeps every message line before the source and stack with escaped literal text" do
+    message = "\n\nfirst\r\n\rsecond <raw>\n# third & `literal`\n1. [plain](https://example.test)\n"
+    result = card(message: message, backtrace: project_frames.join("\n"))
+    expected = "## \u2717 RuntimeError\n\n" \
+               "<p><br><br>first<br><br>second &lt;raw&gt;<br># third &amp; &#96;literal&#96;<br>" \
+               "1. \\[plain](https&#58;//example.test)<br></p>\n\n" \
+               "`features/audit.feature:5` \u2192 `runtime-support.rb:65`\n\n_Project frames_"
+    expect(result).to start_with(expected)
+    expect(result).not_to include("<raw>")
   end
 
   it "shows at most eight non-feature project frames and puts the feature last" do
@@ -84,7 +90,9 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
 
   it "handles struct failures, empty exception messages, and completely empty input" do
     struct = Struct.new(:message, :backtrace).new("struct message", [])
-    expect(card(error: struct, backtrace: "")).to eq("## \u2717 struct message")
+    expect(card(error: struct, backtrace: "")).to eq("## \u2717 Step failed\n\n<p>struct message</p>")
+    anonymous_error = Class.new(StandardError).new("anonymous class message")
+    expect(card(error: anonymous_error, backtrace: "")).to eq("## \u2717 Step failed\n\n<p>anonymous class message</p>")
     expect(card(message: "", backtrace: "")).to eq("## \u2717 RuntimeError")
     expect(card(error: nil, message: "", backtrace: "")).to eq("Step failed")
   end
@@ -122,7 +130,7 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
     it "bounds a directory-free #{length}-character filename while retaining extension and line" do
       location = "#{'x' * (length - '.rb:48'.length)}.rb:48"
       result = card(backtrace: "#{location}:in 'call'")
-      displayed = result.split("\n\n")[1].delete_prefix('`').delete_suffix('`')
+      displayed = result.split("\n\n")[2].delete_prefix('`').delete_suffix('`')
       expect(displayed.length).to be <= 40
       expect(displayed).to end_with(".rb:48")
       expect(displayed).to eq(location) if length == 40
@@ -135,27 +143,34 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
     location = ("\u4e2d" * 80) + ".rb:48"
     raw = "#{location}:in 'call'"
     result = described_class.format(error: error, message: error.message, backtrace: raw, cwd: cwd, presentation: "rich")
-    displayed = result.split("\n\n")[1].delete_prefix('`').delete_suffix('`')
+    displayed = result.split("\n\n")[2].delete_prefix('`').delete_suffix('`')
     expect(displayed.length).to eq(40)
     expect(displayed).to end_with(".rb:48")
     expect(result).to include("\n#{raw}\n")
   end
 
-  it "caps the complete title at 200 characters without splitting escapes or entities" do
-    title = card(message: "x" * 500, backtrace: "").lines.first.chomp
+  it "puts the complete long first line under the exception class" do
+    prefix = "Direct login requires #{'x' * 220}"
+    messages = ["#{prefix} switch to browser login.", "#{prefix} select a participant."]
+    messages.each do |message|
+      expect(card(message: message, backtrace: "")).to eq("## \u2717 RuntimeError\n\n<p>#{message}</p>")
+    end
+  end
+
+  it "caps the class-only title at 200 characters" do
+    exception_class = Class.new(StandardError)
+    allow(exception_class).to receive(:name).and_return("Exception#{'X' * 220}")
+    result = card(error: exception_class.new("complete message"), backtrace: "")
+    title = result.lines.first.chomp
     expect(title.length).to eq(200)
     expect(title).to end_with("\u2026")
-    title = card(message: "<b>*" * 100, backtrace: "").lines.first.chomp
-    expect(title.length).to be <= 200
-    expect(title).not_to match(/[<>]|&[^;]*\u2026|\\\u2026/)
-    expect(card(message: "x<script>alert(1)</script>", backtrace: ""))
-      .to eq("## \u2717 RuntimeError: x&lt;script&gt;alert(1)&lt;/script&gt;")
+    expect(result).to end_with("\n\n<p>complete message</p>")
   end
 
   it "renders only redacted evidence and preserves frames when a message is withheld" do
     result = card(message: 'api_key=SECRET123 failed', backtrace: "/project/support.rb:1:in 'token=SECRET123'")
     expect(result).not_to include("SECRET123")
-    expect(result).to include("api\\_key=\\[REDACTED\\]", "token=[REDACTED]")
+    expect(result).to include("<p>api_key=\\[REDACTED] failed</p>", "token=[REDACTED]")
     result = card(message: 'failed {"\\u0070assword":"SECRET123"}')
     expect(result).to start_with("## \u2717 RuntimeError\n\nMessage withheld: unsafe or ambiguous input")
     expect(result).to end_with("```text\n#{backtrace}\n```")
@@ -167,7 +182,7 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
     result = described_class.format(error: error, message: "api_key=[REDACTED]", backtrace: "support.rb:1",
                                     baseline: "api_key=[REDACTED]\nsupport.rb:1", cwd: cwd)
     expect(result).not_to include("SECRET123")
-    expect(result).to include("api\\_key=\\[REDACTED\\]", "support.rb:1")
+    expect(result).to include("<p>api_key=\\[REDACTED]</p>", "support.rb:1")
   end
 
   it "makes no redaction calls when rendering already-safe parts" do
@@ -178,7 +193,7 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
 
   it "keeps a secret assigned across the message/frame boundary redacted" do
     result = card(message: "failure password=", backtrace: "CROSS_BOUNDARY_SECRET\nsupport.rb:1")
-    expect(result).to start_with("## \u2717 RuntimeError: failure password=")
+    expect(result).to start_with("## \u2717 RuntimeError\n\n<p>failure password=")
     expect(result).not_to include("CROSS_BOUNDARY_SECRET")
     expect(result).to end_with("```text\n[REDACTED]\nsupport.rb:1\n```")
   end
@@ -200,12 +215,19 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
 
   it "splits safe evidence without losing trailing empty message or backtrace lines" do
     result = card(message: "headline\n", backtrace: "support.rb:1\n")
-    expect(result).to start_with("## \u2717 RuntimeError: headline")
+    expect(result).to start_with("## \u2717 RuntimeError\n\n<p>headline<br></p>")
     expect(result).to end_with("```text\nsupport.rb:1\n\n```")
   end
 
   it "preserves the baseline Step failed when sanitizing an encoded empty message" do
     expect(card(message: '""', backtrace: "")).to eq("Step failed")
+  end
+
+  it "uses the exact safe baseline when escaping would exceed the card byte limit" do
+    message = "#{'&' * 14_000} final instruction"
+    baseline = "#{message}\nsupport.rb:1"
+    result = described_class.format(error: error, message: message, backtrace: "support.rb:1", baseline: baseline)
+    expect(result).to eq(baseline)
   end
 
   it "preserves the redacted baseline on oversized evidence or unsafe fences" do
@@ -218,7 +240,7 @@ RSpec.describe ReportportalCucumber::Presentation::FailureCard do
     expect(logger).to have_received(:warn).with(ReportportalCucumber::Presentation::Fallback::WARNING).once
   end
 
-  %i[inline code fence].each do |entry|
+  %i[inline html code fence].each do |entry|
     it "restores the exact baseline with one warning when MarkdownText.#{entry} fails" do
       logger = double("logger", warn: nil)
       allow(ReportportalCucumber).to receive(:logger).and_return(logger)

@@ -286,8 +286,8 @@ RSpec.describe "Native per-context log ownership" do
     result = native_ownership(duplicate: true, after_failure: true)
     verify_native_owners(result, count: 2)
     expect(result.fetch("statuses").map { |entry| entry.fetch("status") }).to eq([1, 1, 1])
-    title = "## \u2717 RuntimeError: OWNERSHIP\\_ORIGINAL\\_AFTERALL\\_FAILURE"
-    diagnostics = result.fetch("outgoing").select { |log| log.fetch("message").lines.first&.chomp == title }
+    card_start = "## \u2717 RuntimeError\n\n<p>OWNERSHIP_ORIGINAL_AFTERALL_FAILURE</p>"
+    diagnostics = result.fetch("outgoing").select { |log| log.fetch("message").start_with?(card_start) }
     expect(diagnostics.length).to eq(4)
     expect(diagnostics).to all(include("level" => "error"))
     expect(diagnostics.map { |log| log["itemUuid"] }).to all(be_nil)
