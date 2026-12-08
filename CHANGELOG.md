@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.6 - 2026-12-08
+
+- Preserve the complete redacted exception message, including long first lines and blank lines, in Failure Cards. Show the exception class first, followed by the message, source locations, and backtrace.
+- Render exception text literally in ReportPortal and retain the existing evidence limits and safe fallback.
+
 ## 2.0.5 - 2026-12-04
 
 - Add opt-in `RP_SCENARIO_RERUN_COMMAND_ENABLED` to copy an exact Cucumber command from a Scenario description. Plain scenarios select the declaration; Outlines and Templates select the executed Examples row. Ambiguous selectors are omitted.

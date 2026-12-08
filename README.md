@@ -7,16 +7,16 @@ ReportPortal.
 
 ## Release Line Compatibility
 
-**SDK 2.0.5** adds opt-in, exact Scenario rerun commands and source navigation.
+**SDK 2.0.6** preserves the complete redacted exception message in Failure Cards, ahead of source locations and stack frames.
 The versioned Gem archive, checksums
 and provenance are available in the
-[GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.5).
+[GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.6).
 RubyGems.org publication is separate and is not performed by this release.
 
 | SDK line | Ruby | Cucumber | Release line |
 | --- | --- | --- | --- |
 | 1.3.x (end of life) | `>= 3.1` | `>= 9, < 11` | [Archived `maintenance/1.x`](https://github.com/NickYin0125/CucumberReportportal/tree/maintenance/1.x), last release `v1.3.3` |
-| 2.x / **2.0.5** | `>= 3.3` | `>= 12.0.1`, `~> 12.0` | `codex/cucumber-12`, tag `v2.0.5` |
+| 2.x / **2.0.6** | `>= 3.3` | `>= 12.0.1`, `~> 12.0` | `codex/cucumber-12`, tag `v2.0.6` |
 
 Cucumber 11 remains unsupported. SDK 1.3.x no longer receives fixes, CI
 validation or new releases. Existing tags and downloadable assets remain available. Helm **1.3.1** / ReportPortal **26.0.7** stay independently
@@ -32,7 +32,7 @@ a browser or a ReportPortal server before connecting your real project.
 | --- | --- |
 | Ruby | `>= 3.3` |
 | Cucumber | `>= 12.0.1, ~> 12.0` |
-| Package | `reportportal-cucumber-ruby` **2.0.5**, verified release archive |
+| Package | `reportportal-cucumber-ruby` **2.0.6**, verified release archive |
 | ReportPortal | Your endpoint, project, and API key when enabling remote reporting |
 | Browser tooling | Optional; belongs to your UI test project |
 
@@ -42,8 +42,8 @@ not fail a Scenario.
 
 ## 1. Install the Gem
 
-Obtain `reportportal-cucumber-ruby-2.0.5.gem` from the
-[GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.5),
+Obtain `reportportal-cucumber-ruby-2.0.6.gem` from the
+[GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.6),
 verify its supplied checksum and provenance, or use the
 [isolated source-packaging workflow](examples/current_sdk/README.md#source-and-packaging-verification).
 Do not assume the SDK version is available from a public Gem registry.
@@ -51,10 +51,10 @@ Do not assume the SDK version is available from a public Gem registry.
 From **your automation project root**, using the verified archive's absolute path:
 
 ```sh
-export SDK_GEM_ARCHIVE=/absolute/path/to/reportportal-cucumber-ruby-2.0.5.gem
+export SDK_GEM_ARCHIVE=/absolute/path/to/reportportal-cucumber-ruby-2.0.6.gem
 mkdir -p vendor/cache
-cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.5.gem
-gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.5.gem --no-document
+cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.6.gem
+gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.6.gem --no-document
 ```
 
 Add these entries to that project's `Gemfile`, then run `bundle install` from the
@@ -63,7 +63,7 @@ same directory:
 ```ruby
 source "https://rubygems.org"
 gem "cucumber", "~> 12.0", ">= 12.0.1"
-gem "reportportal-cucumber-ruby", "= 2.0.5"
+gem "reportportal-cucumber-ruby", "= 2.0.6"
 ```
 
 Verify, still from **your project root**:
@@ -72,7 +72,7 @@ Verify, still from **your project root**:
 bundle exec ruby -e 'require "reportportal_cucumber"; puts ReportportalCucumber::VERSION'
 ```
 
-Expected output: `2.0.5`. Installation may download dependencies; offline setup
+Expected output: `2.0.6`. Installation may download dependencies; offline setup
 requires all of them to be cached. See [installation details](docs/getting-started.md#1-install-the-gem).
 
 ## Presentation Opt-ins

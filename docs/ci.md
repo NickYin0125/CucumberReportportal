@@ -4,7 +4,7 @@ Keep the same World/logger setup and formatter command used locally. Start with
 one Launch per CI job; add shared parallel reporting only when the coordinator
 can own its complete lifecycle.
 
-This example consumes SDK **2.0.5**, requiring Ruby
+This example consumes SDK **2.0.6**, requiring Ruby
 `>=3.3` and Cucumber `>=12.0.1, ~>12.0`. See the
 [migration guide](migrating-to-2.0.md) before upgrading a 1.x project.
 
@@ -17,7 +17,7 @@ It runs from the checked-out **automation project root**. Inject `RP_API_KEY` as
 masked CI secret; set your RP endpoint/project to real values. Supply a verified
 release archive through your CI artifact/mirror process and set
 `SDK_GEM_ARCHIVE` to its absolute local path. Obtain the archive and checksums from
-the [GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.5);
+the [GitHub release](https://github.com/NickYin0125/CucumberReportportal/releases/tag/v2.0.6);
 RubyGems.org publication is not assumed.
 
 Add to **`.gitlab-ci.yml`**:
@@ -37,8 +37,8 @@ cucumber:
     NO_COLOR: "1"
   before_script:
     - mkdir -p vendor/cache artifacts
-    - cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.5.gem
-    - gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.5.gem --no-document
+    - cp "$SDK_GEM_ARCHIVE" vendor/cache/reportportal-cucumber-ruby-2.0.6.gem
+    - gem install ./vendor/cache/reportportal-cucumber-ruby-2.0.6.gem --no-document
     - bundle install
   script:
     - >-
@@ -185,7 +185,7 @@ The repository's [GitHub CI workflow](https://github.com/NickYin0125/CucumberRep
 The release bundle requires both supported Ruby matrix cells to pass. The tag
 workflow accepts 2.x tags on the approved release line, with independent SDK and
 chart version checks. It publishes the gem, chart, checksums and provenance to
-GitHub, not to RubyGems.org, and does not deploy Kubernetes. SDK 2.0.5 retains
+GitHub, not to RubyGems.org, and does not deploy Kubernetes. SDK 2.0.6 retains
 Helm 1.3.1 and ReportPortal 26.0.7.
 
 SDK 1.3.x is end of life. The legacy Ruby/Cucumber 9/10 matrix is no longer
